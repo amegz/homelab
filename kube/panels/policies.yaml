@@ -1,0 +1,20 @@
+# Longhorn UI и Hubble UI без собственной авторизации -> в поды пускаем ТОЛЬКО свой oauth2-proxy из namespace panels (kubelet-проверки и port-forward Cilium разрешает с хоста по умолчанию).
+# Это первые политики для этих подов (остальные политики Longhorn из чарта касаются других компонентов); исходящий трафик UI не ограничиваем.
+# Сетевые политики в кластере — только CiliumNetworkPolicy (не networking.k8s.io/v1 NetworkPolicy).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata: {name: longhorn-ui-only-proxy, namespace: longhorn-system}
+spec:
+  endpointSelector: {matchLabels: {app: longhorn-ui}}
+  ingress:
+    - fromEndpoints: [{matchLabels: {k8s:io.kubernetes.pod.namespace: panels, app: oauth2-proxy-longhorn}}]
+      toPorts: [{ports: [{port: "8000", protocol: TCP}]}]
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata: {name: hubble-ui-only-proxy, namespace: kube-system}
+spec:
+  endpointSelector: {matchLabels: {k8s-app: hubble-ui}}
+  ingress:
+    - fromEndpoints: [{matchLabels: {k8s:io.kubernetes.pod.namespace: panels, app: oauth2-proxy-hubble}}]
+      toPorts: [{ports: [{port: "8081", protocol: TCP}]}]

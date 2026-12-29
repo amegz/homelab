@@ -1,0 +1,31 @@
+# Диск 80G: EPHEMERAL (containerd, etcd, логи) <= 30GiB, остаток -> /var/mnt/longhorn
+apiVersion: v1alpha1
+kind: VolumeConfig
+name: EPHEMERAL
+provisioning:
+  maxSize: 30GiB
+---
+apiVersion: v1alpha1
+kind: UserVolumeConfig
+name: longhorn                    # монтируется в /var/mnt/longhorn
+provisioning:
+  diskSelector:
+    match: system_disk
+  minSize: 20GiB
+  grow: true
+---
+# У нового KubeletConfig нет extraMounts, поэтому kubelet здесь задан через legacy machine.kubelet
+# (KubeletConfig удалён в 00-reset.yaml; одновременно оба быть не могут).
+# Схема из гайда Longhorn для Talos: путь внутри kubelet = путь на хосте.
+machine:
+  kubelet:
+    image: ghcr.io/siderolabs/kubelet:v1.37.1
+    defaultRuntimeSeccompProfileEnabled: true
+    extraMounts:
+      - destination: /var/mnt/longhorn
+        type: bind
+        source: /var/mnt/longhorn
+        options:
+          - bind
+          - rshared
+          - rw

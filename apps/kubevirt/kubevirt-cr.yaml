@@ -1,0 +1,25 @@
+# KubeVirt: всё (и инфраструктура, и ВМки) только на домашней ноде nas (role=home, taint home). Единственная нода с /dev/kvm.
+apiVersion: kubevirt.io/v1
+kind: KubeVirt
+metadata:
+  name: kubevirt
+  namespace: kubevirt
+spec:
+  imagePullPolicy: IfNotPresent
+  certificateRotateStrategy: {}
+  workloadUpdateStrategy: {}
+  configuration:
+    vmStateStorageClass: nas-local                       # постоянное состояние ВМок (vTPM, EFI vars: предпочтения windows.* требуют persistent) — на NVMe nas, не на longhorn
+    commonInstancetypesDeployment: {enabled: false}   # типы ВМок ведём сами (instancetypes.yaml): стандартный набор из 65 содержал много незапускаемых на nas (dedicated CPU, hugepages)
+    developerConfiguration:
+      featureGates:
+        - HostDisk            # существующие qcow2 с tank подключать как есть (type: Disk)
+  infra:
+    replicas: 1
+    nodePlacement:
+      nodeSelector: {role: home}
+      tolerations: [{key: home, operator: Exists}]
+  workloads:
+    nodePlacement:
+      nodeSelector: {role: home}
+      tolerations: [{key: home, operator: Exists}]

@@ -1,0 +1,18 @@
+# prometheus-node-exporter: DaemonSet на всех нодах (namespace monitoring-agents, privileged: hostNetwork/hostPID/hostPath).
+# hostNetwork нужен ради настоящих сетевых метрик ноды, но порт ноды виден снаружи (у m и n3 публичные адреса), поэтому
+# сам экспортёр слушает только localhost, а наружу его отдаёт kube-rbac-proxy (TLS + проверка токена ServiceAccount): без токена vmagent метрики не получить.
+kubeRBACProxy:
+  enabled: true
+  port: 8100
+  portName: https
+prometheus:
+  monitor:
+    enabled: true
+    scheme: https
+    bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+    tlsConfig: {insecureSkipVerify: true}
+    interval: 30s
+tolerations: [{operator: Exists}]          # taints role=mail/git/home: на всех нодах
+resources:
+  requests: {cpu: 20m, memory: 32Mi}
+  limits: {memory: 128Mi}

@@ -1,0 +1,32 @@
+# Сбор метрик ноды: kubelet и cAdvisor (VMNodeScrape). Агент в режиме DaemonSet собирает цели ТОЛЬКО своей ноды, поэтому не нужен доступ между нодами по публичным адресам.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMNodeScrape
+metadata: {name: kubelet, namespace: monitoring}
+spec:
+  scheme: https
+  port: "10250"
+  path: /metrics
+  honorLabels: true
+  interval: 30s
+  tlsConfig: {insecureSkipVerify: true}      # сертификат kubelet на Talos самоподписанный
+  bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+  relabelConfigs:
+  - {action: labelmap, regex: __meta_kubernetes_node_label_(role|location|provider|storage|longhorn|kubernetes_io_hostname|kubernetes_io_arch|kubernetes_io_os)}   # не (.+): на nas ~585 меток (cpu-feature.node.kubevirt.io/*), а VictoriaMetrics отбрасывает серии с >30 меток
+  - {action: replace, target_label: job, replacement: kubelet}
+  - {action: replace, source_labels: [__meta_kubernetes_node_name], target_label: node}
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMNodeScrape
+metadata: {name: cadvisor, namespace: monitoring}
+spec:
+  scheme: https
+  port: "10250"
+  path: /metrics/cadvisor
+  honorLabels: true
+  interval: 30s
+  tlsConfig: {insecureSkipVerify: true}
+  bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+  relabelConfigs:
+  - {action: labelmap, regex: __meta_kubernetes_node_label_(role|location|provider|storage|longhorn|kubernetes_io_hostname|kubernetes_io_arch|kubernetes_io_os)}   # см. выше: только нужные метки ноды
+  - {action: replace, target_label: job, replacement: cadvisor}
+  - {action: replace, source_labels: [__meta_kubernetes_node_name], target_label: node}

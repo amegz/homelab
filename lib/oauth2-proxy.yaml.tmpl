@@ -1,0 +1,59 @@
+# Общий шаблон oauth2-proxy перед веб-панелью без собственной авторизации: вход через GitLab (https://${GIT_FQDN}), допуск — члены группы ${SSO_GITLAB_GROUP}.
+# Рендерится функцией sso_proxy из lib/sso.sh (параметры: SSO_NAME, SSO_NS, SSO_FQDN, SSO_UPSTREAM, SSO_NODE_SELECTOR, SSO_TOLERATIONS). HTTPRoute у каждого приложения СВОЙ (разные правила).
+# Секрет `oauth2-proxy` (client-id, client-secret, cookie-secret) — в git не лежит, копируется sso_secret из ns kubevirt-manager (то же OAuth-приложение GitLab: в нём должен быть redirect URI https://${SSO_FQDN}/oauth2/callback).
+# Слушает [::]:4180 (двойной стек): kubelet и Gateway ходят на основной IP пода, а он IPv6 (урок README: пробы на IPv4-only слушатель не проходят).
+# Сменить провайдера входа (Pocket ID, Authelia…) — заменить --provider/--oidc-issuer-url и убрать --gitlab-group здесь, остальное остаётся.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: ${SSO_NAME}, namespace: ${SSO_NS}, labels: {app: ${SSO_NAME}}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: ${SSO_NAME}}}
+  template:
+    metadata: {labels: {app: ${SSO_NAME}}}
+    spec:
+      nodeSelector: ${SSO_NODE_SELECTOR}
+      tolerations: ${SSO_TOLERATIONS}
+      containers:
+        - name: oauth2-proxy
+          image: quay.io/oauth2-proxy/oauth2-proxy:${OAUTH2_PROXY_VERSION}
+          args:
+            - --provider=gitlab
+            - --oidc-issuer-url=https://${GIT_FQDN}
+            - --gitlab-group=${SSO_GITLAB_GROUP}
+            - --scope=openid profile email
+            - --code-challenge-method=S256      # PKCE (GitLab поддерживает)
+            - --redirect-url=https://${SSO_FQDN}/oauth2/callback
+            - --upstream=${SSO_UPSTREAM}
+            - --http-address=[::]:4180
+            - --reverse-proxy=true
+            - --email-domain=*
+            - --cookie-secure=true
+            - --cookie-expire=12h
+            - --cookie-refresh=1h
+            - --skip-provider-button=true
+            - --approval-prompt=auto            # не спрашивать согласие GitLab при каждом входе (по умолчанию force)
+            - --silence-ping-logging=true
+          env:
+            - {name: OAUTH2_PROXY_CLIENT_ID, valueFrom: {secretKeyRef: {name: oauth2-proxy, key: client-id}}}
+            - {name: OAUTH2_PROXY_CLIENT_SECRET, valueFrom: {secretKeyRef: {name: oauth2-proxy, key: client-secret}}}
+            - {name: OAUTH2_PROXY_COOKIE_SECRET, valueFrom: {secretKeyRef: {name: oauth2-proxy, key: cookie-secret}}}
+          ports: [{name: http, containerPort: 4180}]
+          readinessProbe: {httpGet: {path: /ping, port: 4180}, periodSeconds: 10}
+          livenessProbe: {httpGet: {path: /ping, port: 4180}, periodSeconds: 20, failureThreshold: 6}
+          resources:
+            requests: {cpu: 10m, memory: 24Mi}
+            limits: {cpu: 200m, memory: 128Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 65532
+            capabilities: {drop: [ALL]}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: ${SSO_NAME}, namespace: ${SSO_NS}, labels: {app: ${SSO_NAME}}}
+spec:
+  selector: {app: ${SSO_NAME}}
+  ports: [{name: http, port: 4180, targetPort: 4180}]

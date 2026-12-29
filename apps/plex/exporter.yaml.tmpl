@@ -1,0 +1,36 @@
+# Метрики Plex для VictoriaMetrics (apps/monitoring): сессии, транскодирование, размеры библиотек. ШАБЛОН: рендер lib/common.sh (cluster.env).
+# Токен — PlexOnlineToken из Secret plex-identity (apps/plex/save-identity.sh), отдельный секрет не нужен. Ходит к Plex по сервису plex:32400 внутри кластера.
+# Метрики самого контейнера Plex (CPU, память, диск) и доступность (проба /identity) уже идут из cAdvisor и blackbox.
+# Нужны CRD PodMonitor (operators/prometheus-crds).
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: plex-exporter, namespace: plex, labels: {app: plex-exporter}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: plex-exporter}}
+  template:
+    metadata: {labels: {app: plex-exporter}}
+    spec:
+      nodeSelector: {role: home}
+      tolerations: [{key: home, operator: Exists}]
+      automountServiceAccountToken: false
+      containers:
+      - name: exporter
+        image: ghcr.io/axsuul/plex-media-server-exporter:${PLEX_EXPORTER_VERSION}
+        command: [sh, -c, "bundle exec puma -b tcp://[::]:9594"]     # в образе 0.0.0.0 (только IPv4), а адрес пода у нас IPv6: пробы и сбор иначе не достанут
+        env:
+        - {name: PLEX_ADDR, value: "http://plex:32400"}
+        - {name: PLEX_TOKEN, valueFrom: {secretKeyRef: {name: plex-identity, key: PlexOnlineToken}}}
+        - {name: METRICS_MEDIA_COLLECTING_INTERVAL_SECONDS, value: "900"}     # библиотека большая: тяжёлый сбор не чаще раза в 15 минут
+        ports: [{name: metrics, containerPort: 9594}]
+        readinessProbe: {httpGet: {path: /metrics, port: metrics}, periodSeconds: 60, timeoutSeconds: 10}
+        resources:
+          requests: {cpu: 10m, memory: 64Mi}
+          limits: {memory: 256Mi}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata: {name: plex-exporter, namespace: plex}
+spec:
+  selector: {matchLabels: {app: plex-exporter}}
+  podMetricsEndpoints: [{port: metrics, path: /metrics, interval: 60s, scrapeTimeout: 30s}]

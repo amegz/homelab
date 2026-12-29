@@ -1,0 +1,175 @@
+# Дашборд и алерты Immich (папка Grafana f-home). СГЕНЕРИРОВАНО apps/immich/dashboards.py — руками не править.
+# Применяет apps/monitoring/dashboards.sh. Метрики: kube-state-metrics, cAdvisor, CNPG, Immich (PodMonitor), blackbox.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaAlertRuleGroup
+metadata:
+  name: immich-alerts
+  namespace: immich
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  folderUID: f-home
+  interval: 1m
+  name: immich-alerts
+  rules:
+  - uid: immich-mem-high
+    title: 'Immich: память у лимита'
+    condition: C
+    for: 15m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'Immich: контейнер {{ $labels.exported_container }} занял больше 92% лимита памяти'
+      description: Скорее всего, массовая обработка (миниатюры, видео, OCR). Если держится долго или были OOM — поднять limits в apps/immich/immich.yaml.tmpl (сейчас сервер 16 ГиБ, ML 12 ГиБ; на nas 62 ГиБ, делит с Plex и ВМками) и повторить установщик.
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: &id001
+          type: prometheus
+          uid: victoriametrics
+        expr: (max by (exported_container)(label_replace(container_memory_working_set_bytes{namespace="immich",container!="",pod=~"immich-server-.*|immich-ml-.*|valkey-.*"}, "exported_container", "$1", "container", "(.*)") / on(exported_container) group_left max by (exported_container)(kube_pod_container_resource_limits{exported_namespace="immich",resource="memory",exported_container=~"server|ml|valkey"})) > 0.92) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: immich-oom
+    title: 'Immich: контейнер убит по памяти (OOM)'
+    condition: C
+    for: 1m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'Immich: {{ $labels.exported_container }} убит по памяти (OOM) за последние 30 минут'
+      description: 'Контейнер превысил limits. Посмотреть: kubectl -n immich describe pod <под>; поднять limits в apps/immich/immich.yaml.tmpl. Очереди Immich при рестарте ставятся заново, данные не теряются.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: ((kube_pod_container_status_last_terminated_reason{exported_namespace="immich",reason="OOMKilled"} == 1) and on(exported_namespace, exported_pod, exported_container) (increase(kube_pod_container_status_restarts_total{exported_namespace="immich"}[30m]) > 0)) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: immich-inbox-stale
+    title: 'Immich: входящие давно не загружались'
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'Immich: CronJob входящих не завершался успешно больше 2 часов'
+      description: 'Файлы из /tank/immich/import не уходят в Immich. Проверить: kubectl -n immich get cronjob,job; приостановлен ли CronJob (suspend), логи последнего запуска, доступность immich-server. Упавший Job после разбора удалить (иначе горит и общий алерт «Job упал»).'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (time() - max(kube_cronjob_status_last_successful_time{exported_namespace="immich",cronjob="immich-inbox"}) > 7200) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  resyncPeriod: 30m

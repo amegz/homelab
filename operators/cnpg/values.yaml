@@ -1,0 +1,11 @@
+# helm upgrade --install cnpg cloudnative-pg --namespace cnpg-system --create-namespace --repo https://cloudnative-pg.github.io/charts --version $CNPG_VERSION -f values.yaml
+# Только оператор. Кластеры PostgreSQL создаются отдельно (например stalwart/).
+# Значения по умолчанию подходят, одна нода — одна реплика оператора.
+replicaCount: 1
+
+# Метрики оператора для VictoriaMetrics (PodMonitor; CRD — operators/prometheus-crds). Метрики самих кластеров PostgreSQL — operators/cnpg/podmonitor.yaml.
+monitoring:
+  podMonitorEnabled: true
+
+# taints нод role=mail / role=git: работает на любой ноде
+tolerations: [{key: role, operator: Exists}]

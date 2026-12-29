@@ -1,0 +1,17 @@
+# Убираем из сгенерированного конфига документы, которые заменяем своими (см. 10/20/30).
+# Применять ПЕРВЫМ патчем: `$patch: delete` + повторное создание в следующем патче.
+apiVersion: v1alpha1
+kind: KubeFlannelCNIConfig        # CNI = cilium, flannel не нужен
+$patch: delete
+---
+apiVersion: v1alpha1
+kind: KubeNodeConfig              # в дефолте стоит taint control-plane:NoSchedule, его не снять мержем
+$patch: delete
+---
+apiVersion: v1alpha1
+kind: HostnameConfig              # auto: stable взаимоисключается с hostname
+$patch: delete
+---
+apiVersion: v1alpha1
+kind: KubeletConfig               # у нового KubeletConfig нет extraMounts, см. 30-storage.yaml
+$patch: delete

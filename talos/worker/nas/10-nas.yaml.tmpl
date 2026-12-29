@@ -1,0 +1,62 @@
+# ШАБЛОН воркера «домашний NAS» (значения: cluster.env + nas-lab.env; рендерит install.sh). Воркер ТОЛЬКО воркер: control plane на `m`.
+# Установка на ТОТ ЖЕ NVMe, где была Ubuntu (wipe: true стирает ТОЛЬКО диск по селектору), диски tank не трогаются.
+apiVersion: v1alpha1
+kind: UnattendedInstallConfig
+installer:
+  image: factory.talos.dev/metal-installer/${NAS_SCHEMATIC_ID}:${TALOS_VERSION}   # с расширением zfs
+provisioning:
+  diskSelector:
+    match: ${N_DISK_MATCH}
+  wipe: true
+---
+apiVersion: v1alpha1
+kind: LinkAliasConfig
+name: net0
+selector:
+  match: glob("${N_MAC}", mac(link.permanent_addr))
+---
+# IPv6 статикой (SLAAC не нужен), шлюз — link-local роутера. IPv4: либо DHCP (11-dhcp4.yaml, лаба), либо статикой, если задан N_V4 (реальный NAS)
+apiVersion: v1alpha1
+kind: LinkConfig
+name: net0
+addresses:
+  - address: ${N_V6}
+${N_V4_ADDRS}
+routes:
+  - gateway: ${N_GW_V6}
+${N_V4_ROUTES}
+---
+apiVersion: v1alpha1
+kind: HostnameConfig
+hostname: ${N_FQDN}
+---
+apiVersion: v1alpha1
+kind: KubeNodeConfig
+nodeIP:
+  validSubnets:
+    - ${N_V6_HOST}/128          # глобальный IPv6 ПЕРВЫМ: apiserver ходит в kubelet (logs/exec) и metrics-server по адресу ноды;
+    - ${N_LAN_V4}              # LAN-IPv4 вторым (dual-stack); по нему из кластера не достучаться
+labels:
+  location: ${N_LOCATION}
+  role: ${N_ROLE}
+# Taint `home:NoSchedule` через KubeNodeConfig.taints воркеру не задать (NodeRestriction) -> kubelet register-with-taints (ниже).
+# Ключ `home`, а не `role`: Longhorn и cilium-operator/hubble терпят `role` Exists и сели бы на нестабильную домашнюю ноду.
+---
+# dual-stack, как на остальных нодах (иначе kubelet выберет только IPv4)
+apiVersion: v1alpha1
+kind: KubeNetworkConfig
+podSubnets:
+  - 10.244.0.0/16
+  - fd00:10:244::/56
+serviceSubnets:
+  - 10.96.0.0/12
+  - fd00:10:96::/108
+---
+machine:
+  kernel:
+    modules:
+      - name: zfs                 # расширение siderolabs/zfs: сервис делает `zpool import -fal` при старте (все пулы, на запись)
+  kubelet:
+    extraArgs:
+      register-with-taints: home:NoSchedule
+${N_SYSFS}

@@ -1,0 +1,11 @@
+# ЛАБА: секреты и вывод лабораторных прогонов — не в git
+talos/secrets.yaml
+talos/secrets.yaml.prev
+talos/_out/
+# ПРОД: каталог вывода (kubeconfig, сгенерированные конфиги) — не в git; воспроизводится из secrets-prod.yaml.
+talos/_out-prod/
+# talos/secrets-prod.yaml ИДЁТ В GIT осознанно (приватная репа). Шифрование (sops) — отдельная задача.
+__pycache__/
+
+# токен подписки Claude для apps/cluster-report (`claude setup-token`); в кластере живёт в Secret claude-oauth
+claude.token

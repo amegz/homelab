@@ -1,0 +1,23 @@
+# helm upgrade --install cert-manager cert-manager --namespace cert-manager --create-namespace --repo https://charts.jetstack.io --version $CERT_MANAGER_VERSION -f values.yaml
+crds:
+  enabled: true
+  keep: true            # helm uninstall не удаляет CRD (и вместе с ними все Certificate)
+config:
+  apiVersion: controller.config.cert-manager.io/v1alpha1
+  kind: ControllerConfiguration
+  enableGatewayAPI: true   # solver gatewayHTTPRoute для HTTP-01 через Cilium Gateway
+
+# taints нод role=mail / role=git: cert-manager работает на любой ноде
+tolerations: [{key: role, operator: Exists}]
+webhook:
+  tolerations: [{key: role, operator: Exists}]
+cainjector:
+  tolerations: [{key: role, operator: Exists}]
+startupapicheck:
+  tolerations: [{key: role, operator: Exists}]
+
+# Метрики cert-manager для VictoriaMetrics (ServiceMonitor; CRD — operators/prometheus-crds): сроки сертификатов, ошибки выпуска
+prometheus:
+  enabled: true
+  servicemonitor:
+    enabled: true

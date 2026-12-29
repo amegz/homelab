@@ -1,0 +1,173 @@
+# GitLab EE (Omnibus в одном контейнере) на ноде role=git. ШАБЛОН: рендер lib/common.sh (cluster.env).
+# Версия и редакция образа = версия источника бэкапа (иначе gitlab-backup restore откажется). Конфиг — GITLAB_OMNIBUS_CONFIG (читается при каждом старте).
+# TLS терминирует Gateway (Envoy), внутри — HTTP. SSH git на 22 — LoadBalancer с IP ноды (ниже).
+# Состояние: три тома Longhorn (strict-local, 1 реплика, на ноде пода): /var/opt/gitlab (данные, реестр), /etc/gitlab (секреты, SSH host keys), /var/log/gitlab.
+# База данных — отдельный кластер CNPG gitlab-db (postgres.yaml), Redis остаётся встроенным.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: gitlab-data, namespace: gitlab}
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources: {requests: {storage: 60Gi}}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: gitlab-config, namespace: gitlab}
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources: {requests: {storage: 1Gi}}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: gitlab-logs, namespace: gitlab}
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources: {requests: {storage: 5Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: gitlab, namespace: gitlab}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}              # тома RWO; одновременно два пода с одними данными нельзя
+  selector: {matchLabels: {app: gitlab}}
+  template:
+    metadata: {labels: {app: gitlab}}
+    spec:
+      nodeSelector: {role: git}
+      tolerations: [{key: role, operator: Equal, value: git, effect: NoSchedule}]
+      terminationGracePeriodSeconds: 120  # корректная остановка runit-сервисов (PostgreSQL, Gitaly)
+      initContainers:
+      - name: wait-db            # GitLab (reconfigure + Rails) при недоступной БД падает, а kubelet перезапускает контейнер с растущей паузой до 5 минут (и каждая попытка = долгий reconfigure).
+        image: ghcr.io/cloudnative-pg/postgresql:18   # Ждём Postgres здесь; образ тот же, что у БД (postgres.yaml), уже на ноде. pg_isready проверяет, что сервер ПРИНИМАЕТ соединения. -U обязателен: под произвольным uid (у Stalwart 2000) без записи в passwd libpq даёт «no attempt» и цикл не кончится; -q не ставим — иначе такую ошибку не видно.
+        command: [sh, -c, "until pg_isready -U postgres -h gitlab-db-rw.gitlab.svc -p 5432; do echo ждём gitlab-db-rw:5432; sleep 2; done"]
+        securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        resources:
+          requests: {cpu: 5m, memory: 8Mi}
+          limits: {memory: 64Mi}
+      containers:
+      - name: gitlab
+        image: gitlab/gitlab-ee:${GITLAB_VERSION}
+        env:
+        - name: GITLAB_DB_PASSWORD
+          valueFrom: {secretKeyRef: {name: gitlab-db-app, key: password}}
+        - name: GITLAB_OMNIBUS_CONFIG
+          value: |
+            external_url 'https://${GIT_FQDN}'
+            registry_external_url 'https://${REGISTRY_FQDN}'
+            letsencrypt['enable'] = false
+            # --- TLS терминирует Gateway: внутри HTTP, но GitLab должен считать запросы https ---
+            nginx['listen_port'] = 80
+            nginx['listen_https'] = false
+            nginx['proxy_set_headers'] = { "X-Forwarded-Proto" => "https", "X-Forwarded-Ssl" => "on" }
+            registry_nginx['listen_port'] = 5050
+            registry_nginx['listen_https'] = false
+            registry_nginx['proxy_set_headers'] = { "X-Forwarded-Proto" => "https", "X-Forwarded-Ssl" => "on" }
+            # реальный IP клиента из X-Forwarded-For (Envoy на hostNetwork: источник — IP ноды или pod-сеть)
+            nginx['real_ip_header'] = 'X-Forwarded-For'
+            nginx['real_ip_recursive'] = 'on'
+            nginx['real_ip_trusted_addresses'] = ['10.244.0.0/16', '${NODE_V4}', '${GIT_V4}']
+            gitlab_rails['gitlab_shell_ssh_port'] = 22
+            # --- режим малой памяти (официальный рецепт GitLab для memory-constrained environments) ---
+            # Нода 8 ГБ, из них ~2.2 ГБ занимают Talos+инфраструктура. Каждый процесс Ruby ~1.4 ГБ, поэтому: puma без воркеров
+            # (один процесс), мало потоков Sidekiq, KAS (агент Kubernetes) не нужен. Для ~10 пользователей этого достаточно.
+            # С 2 воркерами puma контейнер упёрся в лимит и был убит OOM (25.10.2026).
+            prometheus_monitoring['enable'] = false   # встроенные Prometheus/Alertmanager/gitlab-exporter не нужны (свой мониторинг: apps/monitoring), включаем только лёгкие экспортёры ниже
+            # --- метрики для VictoriaMetrics (PodMonitor: podmonitor.yaml). Слушаем IPv4 (0.0.0.0): значения '::' ломают gitlab.yml (crashloop 01.11) ---
+            puma['exporter_enabled'] = true
+            puma['exporter_address'] = '0.0.0.0'
+            puma['exporter_port'] = 8083
+            sidekiq['metrics_enabled'] = true
+            sidekiq['listen_address'] = '0.0.0.0'
+            sidekiq['listen_port'] = 8082
+            gitaly['configuration'] = { prometheus_listen_addr: '0.0.0.0:9236' }
+            gitlab_workhorse['prometheus_listen_addr'] = '0.0.0.0:9229'
+            redis_exporter['enable'] = true
+            redis_exporter['listen_address'] = '0.0.0.0:9121'
+            registry['debug_addr'] = '0.0.0.0:5001'
+            # 1 worker, а не 0 (single mode): на 19.6 single mode не грузится («Can't reinstall subscriptions. GitlabSchema»):
+            # хук on_worker_start выполняется посреди eager load и поток ActionCableSampler подгружает схему второй раз.
+            puma['worker_processes'] = 1
+            # Порог Memory Watchdog для Puma (по умолчанию 1500 МиБ): единственный процесс Puma доползал до него за ~10 мин, watchdog его убивал,
+            # рестарт ~2 мин = 502 (26 рестартов за 7 ч). 2000 МиБ: Puma 2000 + Sidekiq ~1420 + Gitaly ~300 + прочее ~300 ~= 4020 МиБ < лимит пода 4608 МиБ.
+            puma['per_worker_max_memory_mb'] = 2000
+            sidekiq['concurrency'] = 5
+            gitlab_kas['enable'] = false
+            gitlab_rails['env'] = { 'MALLOC_CONF' => 'dirty_decay_ms:1000,muzzy_decay_ms:1000' }
+            gitaly['env'] = { 'MALLOC_CONF' => 'dirty_decay_ms:1000,muzzy_decay_ms:1000', 'GITALY_COMMAND_SPAWN_MAX_PARALLEL' => '2' }
+            # --- PostgreSQL: внешний, CNPG (apps/git/postgres.yaml); встроенный отключён ---
+            postgresql['enable'] = false
+            gitlab_rails['db_adapter'] = 'postgresql'
+            gitlab_rails['db_encoding'] = 'unicode'
+            gitlab_rails['db_host'] = 'gitlab-db-rw.gitlab.svc'
+            gitlab_rails['db_port'] = 5432
+            gitlab_rails['db_database'] = 'gitlabhq_production'
+            gitlab_rails['db_username'] = 'gitlab'
+            gitlab_rails['db_password'] = ENV['GITLAB_DB_PASSWORD']
+            # реестр на файловой системе (данные копируются с источника как есть); metadata-БД "prefer" на новой установке включилась бы сама
+            registry['database'] = { 'enabled' => false }
+        lifecycle:
+          postStart:                      # клиенты PostgreSQL 18 вместо 17: pg_dump 17 отказывается работать с сервером 18, gitlab-backup при этом
+            exec:                         # пишет "Backup is done" с ПУСТЫМ database.sql.gz (20 байт). Симлинки переживают reconfigure, но не пересоздание пода.
+              command: [sh, -c, "for b in pg_dump pg_dumpall pg_restore psql; do ln -sf /opt/gitlab/embedded/postgresql/18/bin/$b /opt/gitlab/embedded/bin/$b; done"]
+        ports:
+        - {name: http, containerPort: 80}
+        - {name: ssh, containerPort: 22}
+        - {name: registry, containerPort: 5050}
+        - {name: m-puma, containerPort: 8083}         # метрики (имена портов — для PodMonitor)
+        - {name: m-sidekiq, containerPort: 8082}
+        - {name: m-gitaly, containerPort: 9236}
+        - {name: m-workhorse, containerPort: 9229}
+        - {name: m-redis, containerPort: 9121}
+        - {name: m-registry, containerPort: 5001}
+        resources:
+          requests: {cpu: "1", memory: 3Gi}
+          limits: {memory: 4608Mi}              # выше нельзя: нода 8 ГБ, ~2.2 ГБ занимает остальное
+        # liveness нет намеренно: при restore сервисы остановлены вручную, и kubelet не должен перезапускать под
+        startupProbe:                     # первый старт = gitlab-ctl reconfigure, несколько минут
+          exec: {command: [/opt/gitlab/bin/gitlab-healthcheck, --fail, --max-time, "10"]}
+          periodSeconds: 10
+          failureThreshold: 90
+        readinessProbe:                   # НЕ gitlab-healthcheck (ходит в puma/БД/Redis, в режиме малой памяти не укладывается в таймаут -> NotReady -> 502/SSH refused)
+          exec: {command: [bash, -c, "exec 3<>/dev/tcp/127.0.0.1/80"]}   # и НЕ tcpSocket: kubelet стучится на ОСНОВНОЙ IP пода (у нод nodeIP v6 первым -> IPv6), а nginx слушает только IPv4 -> проба никогда не пройдёт.
+          periodSeconds: 10                                              # exec внутри контейнера, по 127.0.0.1: не зависит от семейства IP пода. Готовность приложения проверяет startupProbe.
+          timeoutSeconds: 5
+          failureThreshold: 3
+        volumeMounts:
+        - {name: config, mountPath: /etc/gitlab}
+        - {name: data, mountPath: /var/opt/gitlab}
+        - {name: logs, mountPath: /var/log/gitlab}
+        - {name: shm, mountPath: /dev/shm}
+      volumes:
+      - {name: config, persistentVolumeClaim: {claimName: gitlab-config}}
+      - {name: data, persistentVolumeClaim: {claimName: gitlab-data}}
+      - {name: logs, persistentVolumeClaim: {claimName: gitlab-logs}}
+      - {name: shm, emptyDir: {medium: Memory, sizeLimit: 256Mi}}   # рекомендация GitLab: shm >= 256 МБ
+---
+# HTTP и реестр — внутрь кластера (Gateway ходит сюда)
+apiVersion: v1
+kind: Service
+metadata: {name: gitlab, namespace: gitlab}
+spec:
+  selector: {app: gitlab}
+  ports:
+  - {name: http, port: 80, targetPort: http}
+  - {name: registry, port: 5050, targetPort: registry}
+---
+# SSH git на 22: IP ноды из пула git (kube/cilium/lb-pool.yaml.tmpl). externalTrafficPolicy Local сохраняет IP клиента; под на этой же ноде.
+apiVersion: v1
+kind: Service
+metadata:
+  name: gitlab-ssh
+  namespace: gitlab
+  labels: {example.com/pool: git}
+  annotations: {lbipam.cilium.io/ips: "${GIT_V4},${GIT_V6}"}
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Local
+  ipFamilyPolicy: PreferDualStack
+  selector: {app: gitlab}
+  ports: [{name: ssh, port: 22, targetPort: ssh}]

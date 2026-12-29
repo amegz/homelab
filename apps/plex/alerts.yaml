@@ -1,0 +1,123 @@
+# Дашборд и алерты Plex (папка Grafana f-home). СГЕНЕРИРОВАНО apps/plex/dashboards.py — руками не править.
+# Применяет apps/monitoring/dashboards.sh. Метрики: plex-exporter (сессии, транскодирование, размеры библиотек) и node-exporter ноды nas.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaAlertRuleGroup
+metadata:
+  name: plex-alerts
+  namespace: plex
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  folderUID: f-home
+  interval: 1m
+  name: plex-alerts
+  rules:
+  - uid: plex-exporter-down
+    title: 'Plex: экспортёр не отдаёт метрики'
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'Plex: plex-exporter не отдаёт метрики больше 10 минут'
+      description: 'Мониторинг Plex слеп (сессии, транскоды, библиотеки). Проверить: kubectl -n plex get pods, kubectl -n plex logs deploy/plex-exporter. Частая причина — перезагрузка nas или рестарт пода (тогда пройдёт само).'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: &id001
+          type: prometheus
+          uid: victoriametrics
+        expr: (absent(up{job="plex/plex-exporter"}) or up{job="plex/plex-exporter"} == 0) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: plex-server-unreachable
+    title: 'Plex: экспортёр не видит сервер'
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'Plex: экспортёр не получает ответ от сервера Plex больше 10 минут'
+      description: 'Экспортёр жив, но plex_up=0: Plex не отвечает на plex:32400 или токен PlexOnlineToken стал недействителен. Проверить: kubectl -n plex get pods; kubectl -n plex logs deploy/plex-exporter; логи пода plex. Если Plex в порядке — переснять токен (apps/plex/save-identity.sh).'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (plex_up{job="plex/plex-exporter"} == 0) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  resyncPeriod: 30m

@@ -1,0 +1,77 @@
+# Урезанный RBAC для KubeVirt Manager (апстрим даёт `*` на Secret'ы ВСЕГО кластера, rolebindings, Cluster API, автоскейлер — нам это не нужно).
+# Чтение — по всему кластеру (списки нод, ВМок, дисков, сетей); запись — только в namespace `vms` и в свой namespace (каталог образов).
+# Если UI показывает 403 на действие, которое нужно, — добавлять точечно сюда, а не возвращать апстримовые права.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: kubevirt-manager, namespace: kubevirt-manager}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: kubevirt-manager-read}
+rules:
+  - apiGroups: [""]
+    resources: [nodes, namespaces, pods, persistentvolumeclaims, persistentvolumes, services]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [pods/log]
+    verbs: [get]
+  - apiGroups: [apiextensions.k8s.io]
+    resources: [customresourcedefinitions]
+    verbs: [get, list]
+  - apiGroups: [storage.k8s.io]
+    resources: [storageclasses]
+    verbs: [get, list]
+  - apiGroups: [scheduling.k8s.io]
+    resources: [priorityclasses]
+    verbs: [get, list]
+  - apiGroups: [k8s.cni.cncf.io]
+    resources: [network-attachment-definitions]
+    verbs: [get, list]
+  - apiGroups: [kubevirt.io, instancetype.kubevirt.io, cdi.kubevirt.io, pool.kubevirt.io, kubevirt-manager.io]
+    resources: ["*"]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: kubevirt-manager-read}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: kubevirt-manager-read}
+subjects: [{kind: ServiceAccount, name: kubevirt-manager, namespace: kubevirt-manager}]
+---
+# Запись: ВМки, диски, cloud-init Secret'ы — только в namespace vms
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: kubevirt-manager-write, namespace: vms}
+rules:
+  - apiGroups: [kubevirt.io, instancetype.kubevirt.io, cdi.kubevirt.io, pool.kubevirt.io]
+    resources: ["*"]
+    verbs: ["*"]
+  - apiGroups: [subresources.kubevirt.io]
+    resources: ["*"]
+    verbs: [get, list, update, patch]       # start/stop/restart (update), VNC и консоль (get)
+  - apiGroups: [""]
+    resources: [persistentvolumeclaims, services, configmaps, secrets]
+    verbs: ["*"]
+  - apiGroups: [kubevirt-manager.io]
+    resources: [images]
+    verbs: ["*"]                            # каталог образов UI хранится в namespace выбранной ВМки (vms)
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: kubevirt-manager-write, namespace: vms}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: kubevirt-manager-write}
+subjects: [{kind: ServiceAccount, name: kubevirt-manager, namespace: kubevirt-manager}]
+---
+# Каталог образов (CRD images) живёт в собственном namespace
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: kubevirt-manager-images, namespace: kubevirt-manager}
+rules:
+  - apiGroups: [kubevirt-manager.io]
+    resources: [images]
+    verbs: ["*"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: kubevirt-manager-images, namespace: kubevirt-manager}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: kubevirt-manager-images}
+subjects: [{kind: ServiceAccount, name: kubevirt-manager, namespace: kubevirt-manager}]

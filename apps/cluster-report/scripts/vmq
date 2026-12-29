@@ -1,0 +1,9 @@
+#!/bin/sh
+# vmq '<PromQL>' — мгновенный запрос к VictoriaMetrics, одна серия на строку: «метки => значение».
+# Единственный разрешённый агенту способ ходить в метрики (settings.json): сырой curl ему не разрешён.
+# Для динамики использовать PromQL: increase(...[7d]), avg_over_time(...[7d]), метрика offset 7d, deriv(...[7d]).
+[ $# -eq 1 ] || { echo "использование: vmq '<PromQL>'" >&2; exit 2; }
+curl -sS --connect-timeout 5 --max-time 40 -G "${VM_URL:-http://vmsingle-vm.monitoring.svc:8429}/api/v1/query" --data-urlencode "query=$1" \
+ | jq -r 'if .status != "success" then "ОШИБКА: " + (.error // "ответ не разобран")
+          else (.data.result | if length == 0 then "(пусто)"
+                else .[] | "\(.metric | del(.__name__) | to_entries | map("\(.key)=\(.value)") | join(" "))  =>  \(.value[1])" end) end'

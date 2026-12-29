@@ -1,0 +1,5539 @@
+# Сгенерировано apps/git/dashboards.py — НЕ ПРАВИТЬ РУКАМИ (правьте генератор и запустите: python3 -I apps/git/dashboards.py).
+# Применяет apps/monitoring/dashboards.sh. Папка Grafana: f-git.
+# Дашборды: «GitLab: обзор» (git-overview), «GitLab: Rails и Sidekiq» (git-rails), «GitLab: Gitaly, Workhorse, Redis, Registry» (git-services).
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: git-overview
+  namespace: gitlab
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  folderUID: f-git
+  resyncPeriod: 30m
+  json: |-
+    {
+     "uid": "git-overview",
+     "title": "GitLab: обзор",
+     "description": "GitLab на ноде n3: доступность снаружи, ключевые показатели приложения, ресурсы подов gitlab и gitlab-db, тома, нода n3. Подробности — на дашбордах «GitLab: Rails и Sidekiq» и «GitLab: Gitaly, Workhorse, Redis, Registry».",
+     "tags": [
+      "git",
+      "gitlab"
+     ],
+     "timezone": "browser",
+     "schemaVersion": 39,
+     "version": 1,
+     "editable": true,
+     "graphTooltip": 1,
+     "refresh": "1m",
+     "time": {
+      "from": "now-6h",
+      "to": "now"
+     },
+     "timepicker": {
+      "refresh_intervals": [
+       "30s",
+       "1m",
+       "5m",
+       "15m",
+       "1h"
+      ]
+     },
+     "templating": {
+      "list": []
+     },
+     "annotations": {
+      "list": []
+     },
+     "links": [],
+     "panels": [
+      {
+       "type": "row",
+       "title": "Сводка",
+       "collapsed": false,
+       "id": 1,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+       },
+       "panels": []
+      },
+      {
+       "type": "stat",
+       "title": "Веб GitLab",
+       "description": "Проба HTTPS страницы входа https://git.example.com/users/sign_in с n3. DOWN — веб и git по HTTPS недоступны.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "probe_success{instance=\"https://git.example.com/users/sign_in\"}",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [
+          {
+           "type": "value",
+           "options": {
+            "0": {
+             "text": "DOWN",
+             "color": "#d03b3b",
+             "index": 0
+            },
+            "1": {
+             "text": "UP",
+             "color": "#0ca30c",
+             "index": 1
+            }
+           }
+          }
+         ],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#d03b3b",
+            "value": null
+           },
+           {
+            "color": "#0ca30c",
+            "value": 1
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+         "valueSize": 28
+        }
+       },
+       "transparent": false,
+       "id": 2,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Container Registry",
+       "description": "Проба https://registry.example.com/v2/ (ответ 401 — норма: реестр жив, нужна авторизация).",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "probe_success{instance=\"https://registry.example.com/v2/\"}",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [
+          {
+           "type": "value",
+           "options": {
+            "0": {
+             "text": "DOWN",
+             "color": "#d03b3b",
+             "index": 0
+            },
+            "1": {
+             "text": "UP",
+             "color": "#0ca30c",
+             "index": 1
+            }
+           }
+          }
+         ],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#d03b3b",
+            "value": null
+           },
+           {
+            "color": "#0ca30c",
+            "value": 1
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+         "valueSize": 28
+        }
+       },
+       "transparent": false,
+       "id": 3,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Git по SSH (:22)",
+       "description": "TCP-проба git.example.com:22 (git clone/push по SSH). DOWN — haproxy/hostPort на n3 или GitLab Shell лежат.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "probe_success{instance=\"git.example.com:22\"}",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [
+          {
+           "type": "value",
+           "options": {
+            "0": {
+             "text": "DOWN",
+             "color": "#d03b3b",
+             "index": 0
+            },
+            "1": {
+             "text": "UP",
+             "color": "#0ca30c",
+             "index": 1
+            }
+           }
+          }
+         ],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#d03b3b",
+            "value": null
+           },
+           {
+            "color": "#0ca30c",
+            "value": 1
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+         "valueSize": 28
+        }
+       },
+       "transparent": false,
+       "id": 4,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Под GitLab",
+       "description": "Готовность пода gitlab (omnibus: Puma, Sidekiq, Gitaly, Redis, Workhorse внутри одного контейнера). Долго «НЕ Ready» — идёт запуск (он длится несколько минут) или GitLab упал.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max(kube_pod_status_ready{exported_namespace=\"gitlab\",condition=\"true\",exported_pod=~\"gitlab-[a-z0-9]{8,10}-[a-z0-9]{5}\"})",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [
+          {
+           "type": "value",
+           "options": {
+            "0": {
+             "text": "НЕ Ready",
+             "color": "#d03b3b",
+             "index": 0
+            },
+            "1": {
+             "text": "Ready",
+             "color": "#0ca30c",
+             "index": 1
+            }
+           }
+          }
+         ],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#d03b3b",
+            "value": null
+           },
+           {
+            "color": "#0ca30c",
+            "value": 1
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+         "valueSize": 24
+        }
+       },
+       "transparent": false,
+       "id": 5,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Перезапуски (24 ч)",
+       "description": "Сколько раз перезапускались контейнеры gitlab и gitlab-db за сутки. 1 — после планового обновления/перезагрузки n3, больше — падения (OOM): смотреть `kubectl -n gitlab describe pod`.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(kube_pod_container_status_restarts_total{exported_namespace=\"gitlab\"}[24h]))",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#0ca30c",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 1
+           },
+           {
+            "color": "#d03b3b",
+            "value": 3
+           }
+          ]
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 6,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Память GitLab от лимита",
+       "description": "Рабочий набор памяти gitlab к лимиту пода (4,5 ГиБ). За неделю доходило до 93% — это OOM-риск: при превышении лимита контейнер убивается. Выше 92% устойчиво — снижать число воркеров Puma/Sidekiq или поднять лимит.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "100 * container_memory_working_set_bytes{namespace=\"gitlab\",container=\"gitlab\"} / container_spec_memory_limit_bytes{namespace=\"gitlab\",container=\"gitlab\"}",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percent",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#0ca30c",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 80
+           },
+           {
+            "color": "#d03b3b",
+            "value": 92
+           }
+          ]
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 7,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 1
+       }
+      },
+      {
+       "type": "row",
+       "title": "Приложение (метрики GitLab)",
+       "collapsed": false,
+       "id": 8,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 5
+       },
+       "panels": []
+      },
+      {
+       "type": "stat",
+       "title": "Apdex Rails (1 ч)",
+       "description": "Доля запросов Rails, уложившихся в целевое время (SLI apdex GitLab) за час. Ниже 95% — GitLab отвечает медленно, ниже 80% — пользователи это замечают. Нет данных при отсутствии запросов.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(gitlab_sli_rails_request_apdex_success_total[1h])) / sum(increase(gitlab_sli_rails_request_apdex_total[1h]))",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#d03b3b",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 0.8
+           },
+           {
+            "color": "#0ca30c",
+            "value": 0.95
+           }
+          ]
+         },
+         "decimals": 1
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 9,
+       "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 6
+       }
+      },
+      {
+       "type": "stat",
+       "title": "5xx Workhorse (15 мин)",
+       "description": "Доля ответов 5xx (502 — Rails недоступен) на входе GitLab за 15 минут. Единичные 502 бывают при перезапуске; устойчиво выше 5% — Rails/Puma не справляются или упали.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "100 * sum(increase(gitlab_workhorse_http_requests_total{code=~\"5..\"}[15m])) / sum(increase(gitlab_workhorse_http_requests_total[15m]))",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percent",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#0ca30c",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 2
+           },
+           {
+            "color": "#d03b3b",
+            "value": 5
+           }
+          ]
+         },
+         "decimals": 1
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 10,
+       "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 6,
+        "y": 6
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Ожидание задач Sidekiq",
+       "description": "Среднее время от постановки задачи в очередь до старта за 15 минут. В норме доли секунды; десятки секунд — Sidekiq не успевает (всего 5 потоков).",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(sidekiq_jobs_queue_duration_seconds_sum[15m])) / sum(rate(sidekiq_jobs_queue_duration_seconds_count[15m]))",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#0ca30c",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 10
+           },
+           {
+            "color": "#d03b3b",
+            "value": 30
+           }
+          ]
+         },
+         "decimals": 2
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 11,
+       "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 12,
+        "y": 6
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Ошибки Gitaly (1 ч)",
+       "description": "Серьёзные ошибки RPC Gitaly (Internal, Unavailable, DataLoss, DeadlineExceeded и т.п.) за час. В норме 0 — иначе проблема с хранилищем репозиториев.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(grpc_server_handled_total{component=\"gitaly\",grpc_code=~\"Internal|Unavailable|DataLoss|DeadlineExceeded|Unknown|ResourceExhausted\"}[1h]))",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#0ca30c",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 1
+           },
+           {
+            "color": "#d03b3b",
+            "value": 10
+           }
+          ]
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 12,
+       "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 18,
+        "y": 6
+       }
+      },
+      {
+       "type": "row",
+       "title": "Доступность снаружи",
+       "collapsed": false,
+       "id": 13,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 10
+       },
+       "panels": []
+      },
+      {
+       "type": "state-timeline",
+       "title": "Пробы GitLab",
+       "description": "Blackbox с n3: HTTPS git и registry, SSH :22. Красное — проба не прошла. Отказ только SSH при живом вебе — смотреть haproxy на n3 и gitlab-shell; провал всех трёх — упал сам GitLab или нода.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "probe_success{job=~\"probe-https|probe-tcp\",instance=~\"git[.]homelab[.]tv:22|https://(git|registry)[.]homelab[.]tv/.*\"}",
+         "legendFormat": "{{instance}}",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [
+          {
+           "type": "value",
+           "options": {
+            "0": {
+             "text": "DOWN",
+             "color": "#d03b3b",
+             "index": 0
+            },
+            "1": {
+             "text": "UP",
+             "color": "#0ca30c",
+             "index": 1
+            }
+           }
+          }
+         ],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#d03b3b",
+            "value": null
+           },
+           {
+            "color": "#0ca30c",
+            "value": 1
+           }
+          ]
+         },
+         "custom": {
+          "fillOpacity": 85,
+          "lineWidth": 0,
+          "insertNulls": false,
+          "spanNulls": false
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "mergeValues": true,
+        "showValue": "never",
+        "alignValue": "center",
+        "rowHeight": 0.85,
+        "legend": {
+         "showLegend": false,
+         "displayMode": "list",
+         "placement": "bottom"
+        },
+        "tooltip": {
+         "mode": "single",
+         "sort": "none"
+        }
+       },
+       "transparent": false,
+       "id": 14,
+       "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 11
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Время ответа проб",
+       "description": "Время выполнения проб. HTTPS страницы входа — 0.1–0.3 с; SSH — миллисекунды. Устойчивые секунды — перегрузка GitLab (Puma) или канала.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "probe_duration_seconds{job=~\"probe-https|probe-tcp\",instance=~\"git[.]homelab[.]tv:22|https://(git|registry)[.]homelab[.]tv/.*\"}",
+         "legendFormat": "{{instance}}",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 3,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 15,
+       "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 11
+       }
+      },
+      {
+       "type": "row",
+       "title": "Поды GitLab и PostgreSQL",
+       "collapsed": false,
+       "id": 16,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 18
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "CPU (ядер)",
+       "description": "Потребление CPU в ядрах. GitLab в покое 0.1–0.3, при CI/индексации и обновлении — до нескольких ядер; запрос пода 1 ядро, на ноде n3 всего 4 ядра.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"gitlab\",container=\"gitlab\"}[$__rate_interval]))",
+         "legendFormat": "GitLab",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"gitlab\",container=\"postgres\"}[$__rate_interval]))",
+         "legendFormat": "PostgreSQL (gitlab-db)",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 2,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 17,
+       "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 19
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Память (рабочий набор)",
+       "description": "Рабочий набор памяти и лимит контейнера gitlab (4,5 ГиБ, верхняя линия). Приближение к лимиту — риск OOM. У PostgreSQL лимит 1,5 ГиБ.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(container_memory_working_set_bytes{namespace=\"gitlab\",container=\"gitlab\"})",
+         "legendFormat": "GitLab",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(container_memory_working_set_bytes{namespace=\"gitlab\",container=\"postgres\"})",
+         "legendFormat": "PostgreSQL (gitlab-db)",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(container_spec_memory_limit_bytes{namespace=\"gitlab\",container=\"gitlab\"})",
+         "legendFormat": "лимит GitLab",
+         "refId": "C",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 1,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "C"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#1baf7a"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 18,
+       "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 19
+       }
+      },
+      {
+       "type": "bargauge",
+       "title": "Заполнение томов (PVC)",
+       "description": "Заполнение томов Longhorn: gitlab-data (60 ГиБ, репозитории, реестр, загрузки), gitlab-db-2 (10 ГиБ), gitlab-logs, gitlab-config. Свыше 85% — расширять том или чистить; общий алерт на PVC ведёт агент мониторинга.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "100 * kubelet_volume_stats_used_bytes{namespace=\"gitlab\"} / kubelet_volume_stats_capacity_bytes{namespace=\"gitlab\"}",
+         "legendFormat": "{{persistentvolumeclaim}}",
+         "refId": "A",
+         "editorMode": "code",
+         "instant": true,
+         "range": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percent",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#0ca30c",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 70
+           },
+           {
+            "color": "#d03b3b",
+            "value": 85
+           }
+          ]
+         },
+         "decimals": 0,
+         "min": 0,
+         "max": 100
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "valueMode": "color",
+        "namePlacement": "auto",
+        "showUnfilled": true,
+        "minVizHeight": 16,
+        "minVizWidth": 8,
+        "sizing": "auto",
+        "legend": {
+         "showLegend": false
+        }
+       },
+       "transparent": false,
+       "id": 19,
+       "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 19
+       }
+      },
+      {
+       "type": "row",
+       "title": "PostgreSQL (gitlab-db)",
+       "collapsed": false,
+       "id": 20,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 26
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "Соединения с БД",
+       "description": "Подключения к gitlabhq_production по состояниям: idle — пул Puma и Sidekiq (около 15), active — запросы. Десятки активных или рост idle — БД не справляется.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum by (state)(cnpg_backends_total{namespace=\"gitlab\",datname=\"gitlabhq_production\"})",
+         "legendFormat": "{{state}}",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 21,
+       "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 27
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Транзакции в секунду",
+       "description": "Нагрузка на БД GitLab. Фон ~10 коммитов/с (Sidekiq); откаты — единицы в минуту. Резкий рост откатов — ошибки приложения.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(cnpg_pg_stat_database_xact_commit{namespace=\"gitlab\",datname=\"gitlabhq_production\"}[$__rate_interval]))",
+         "legendFormat": "коммиты",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(cnpg_pg_stat_database_xact_rollback{namespace=\"gitlab\",datname=\"gitlabhq_production\"}[$__rate_interval]))",
+         "legendFormat": "откаты",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "ops",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 1,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 22,
+       "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 27
+       }
+      },
+      {
+       "type": "row",
+       "title": "Нода n3",
+       "collapsed": false,
+       "id": 23,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 34
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "CPU ноды",
+       "description": "Занятость 4 ядер n3 (сам GitLab, Longhorn, Cilium). Устойчиво выше 70% — нехватка CPU, GitLab тормозит.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "100 * (1 - avg(rate(node_cpu_seconds_total{mode=\"idle\",instance=\"203.0.113.20:9100\"}[$__rate_interval])))",
+         "legendFormat": "занято",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percent",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#0ca30c",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 70
+           },
+           {
+            "color": "#d03b3b",
+            "value": 90
+           }
+          ]
+         },
+         "decimals": 0,
+         "min": 0,
+         "max": 100,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "dashed"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": false,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 24,
+       "gridPos": {
+        "h": 7,
+        "w": 6,
+        "x": 0,
+        "y": 35
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Память ноды",
+       "description": "Занятая память n3 (всего 8 ГиБ, из них GitLab до 4,5). Выше 90% — риск вытеснения и OOM на ноде.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "100 * (1 - node_memory_MemAvailable_bytes{instance=\"203.0.113.20:9100\"} / node_memory_MemTotal_bytes{instance=\"203.0.113.20:9100\"})",
+         "legendFormat": "занято",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percent",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#0ca30c",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 85
+           },
+           {
+            "color": "#d03b3b",
+            "value": 95
+           }
+          ]
+         },
+         "decimals": 0,
+         "min": 0,
+         "max": 100,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "dashed"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": false,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 25,
+       "gridPos": {
+        "h": 7,
+        "w": 6,
+        "x": 6,
+        "y": 35
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Диски ноды",
+       "description": "Заполнение разделов n3: /var (32 ГиБ — образы, логи, etcd-подобное) и /var/mnt/longhorn (127 ГиБ — тома GitLab). Выше 85% — чистить образы/логи или расширять диск.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "100 * (1 - node_filesystem_avail_bytes{instance=\"203.0.113.20:9100\",mountpoint=~\"/var|/var/mnt/longhorn\"} / node_filesystem_size_bytes{instance=\"203.0.113.20:9100\",mountpoint=~\"/var|/var/mnt/longhorn\"})",
+         "legendFormat": "{{mountpoint}}",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percent",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#0ca30c",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 80
+           },
+           {
+            "color": "#d03b3b",
+            "value": 90
+           }
+          ]
+         },
+         "decimals": 0,
+         "min": 0,
+         "max": 100,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "dashed"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 26,
+       "gridPos": {
+        "h": 7,
+        "w": 6,
+        "x": 12,
+        "y": 35
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Сеть ноды (eth0)",
+       "description": "Трафик внешнего интерфейса n3: git clone/push, реестр, репликация томов Longhorn и туннель Cilium на остальные ноды.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "rate(node_network_receive_bytes_total{instance=\"203.0.113.20:9100\",device=\"eth0\"}[$__rate_interval])",
+         "legendFormat": "входящий",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "rate(node_network_transmit_bytes_total{instance=\"203.0.113.20:9100\",device=\"eth0\"}[$__rate_interval])",
+         "legendFormat": "исходящий",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "Bps",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 1,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 27,
+       "gridPos": {
+        "h": 7,
+        "w": 6,
+        "x": 18,
+        "y": 35
+       }
+      }
+     ]
+    }
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: git-rails
+  namespace: gitlab
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  folderUID: f-git
+  resyncPeriod: 30m
+  json: |-
+    {
+     "uid": "git-rails",
+     "title": "GitLab: Rails и Sidekiq",
+     "description": "Веб-приложение GitLab (Puma/Rails) и фоновые задачи (Sidekiq): запросы, латентность, очереди, память.",
+     "tags": [
+      "git",
+      "gitlab"
+     ],
+     "timezone": "browser",
+     "schemaVersion": 39,
+     "version": 1,
+     "editable": true,
+     "graphTooltip": 1,
+     "refresh": "1m",
+     "time": {
+      "from": "now-6h",
+      "to": "now"
+     },
+     "timepicker": {
+      "refresh_intervals": [
+       "30s",
+       "1m",
+       "5m",
+       "15m",
+       "1h"
+      ]
+     },
+     "templating": {
+      "list": []
+     },
+     "annotations": {
+      "list": []
+     },
+     "links": [],
+     "panels": [
+      {
+       "type": "row",
+       "title": "Сводка",
+       "collapsed": false,
+       "id": 1,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+       },
+       "panels": []
+      },
+      {
+       "type": "stat",
+       "title": "Puma",
+       "description": "Метрики Puma (Rails) собираются. DOWN — GitLab перезапускается или Puma упала.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max(up{component=\"puma\"})",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [
+          {
+           "type": "value",
+           "options": {
+            "0": {
+             "text": "DOWN",
+             "color": "#d03b3b",
+             "index": 0
+            },
+            "1": {
+             "text": "UP",
+             "color": "#0ca30c",
+             "index": 1
+            }
+           }
+          }
+         ],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#d03b3b",
+            "value": null
+           },
+           {
+            "color": "#0ca30c",
+            "value": 1
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+         "valueSize": 28
+        }
+       },
+       "transparent": false,
+       "id": 2,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Sidekiq",
+       "description": "Метрики Sidekiq собираются. DOWN — фоновые задачи (почта GitLab, CI, импорт) не выполняются.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max(up{component=\"sidekiq\"})",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [
+          {
+           "type": "value",
+           "options": {
+            "0": {
+             "text": "DOWN",
+             "color": "#d03b3b",
+             "index": 0
+            },
+            "1": {
+             "text": "UP",
+             "color": "#0ca30c",
+             "index": 1
+            }
+           }
+          }
+         ],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#d03b3b",
+            "value": null
+           },
+           {
+            "color": "#0ca30c",
+            "value": 1
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+         "valueSize": 28
+        }
+       },
+       "transparent": false,
+       "id": 3,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Apdex Rails (1 ч)",
+       "description": "Доля запросов, уложившихся в целевое время (SLI GitLab). Ниже 95% — медленно, ниже 80% — плохо.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(gitlab_sli_rails_request_apdex_success_total[1h])) / sum(increase(gitlab_sli_rails_request_apdex_total[1h]))",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#d03b3b",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 0.8
+           },
+           {
+            "color": "#0ca30c",
+            "value": 0.95
+           }
+          ]
+         },
+         "decimals": 1
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 4,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Задержка Rails p95",
+       "description": "95-й перцентиль времени ответа Rails за 30 минут. В покое около 0.1 с; секунды — перегрузка или медленная БД.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "histogram_quantile(0.95, sum by (le)(rate(http_request_duration_seconds_bucket{component=\"puma\"}[30m])))",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#0ca30c",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 1
+           },
+           {
+            "color": "#d03b3b",
+            "value": 3
+           }
+          ]
+         },
+         "decimals": 2
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 5,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Ожидание задач Sidekiq",
+       "description": "Среднее время от постановки задачи до старта за 15 минут. Норма — доли секунды.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(sidekiq_jobs_queue_duration_seconds_sum[15m])) / sum(rate(sidekiq_jobs_queue_duration_seconds_count[15m]))",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#0ca30c",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 10
+           },
+           {
+            "color": "#d03b3b",
+            "value": 30
+           }
+          ]
+         },
+         "decimals": 2
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 6,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Ошибки задач (1 ч)",
+       "description": "Задачи Sidekiq, завершившиеся ошибкой за час (они повторяются с задержкой). В норме 0.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(sidekiq_jobs_completion_seconds_count{job_status=\"fail\"}[1h]))",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#0ca30c",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 5
+           },
+           {
+            "color": "#d03b3b",
+            "value": 20
+           }
+          ]
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 7,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 1
+       }
+      },
+      {
+       "type": "row",
+       "title": "Puma / Rails",
+       "collapsed": false,
+       "id": 8,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 5
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "Запросы по статусам",
+       "description": "Запросы Rails в секунду по классам ответа (не считая git и CI-опроса, их обрабатывает Workhorse). Рост 5xx — ошибки приложения, смотреть логи `kubectl -n gitlab logs deploy/gitlab`.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum by (status)(rate(http_requests_total{component=\"puma\"}[$__rate_interval]))",
+         "legendFormat": "{{status}}",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "reqps",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 3,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "normal",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 9,
+       "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 0,
+        "y": 6
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Латентность Rails",
+       "description": "Перцентили времени обработки запроса в Rails. p50 около 0.06 с, p95 около 0.1 с; p95 выше секунды — GitLab тормозит.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "histogram_quantile(0.5, sum by (le)(rate(http_request_duration_seconds_bucket{component=\"puma\"}[$__rate_interval])))",
+         "legendFormat": "p50",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "histogram_quantile(0.95, sum by (le)(rate(http_request_duration_seconds_bucket{component=\"puma\"}[$__rate_interval])))",
+         "legendFormat": "p95",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "histogram_quantile(0.99, sum by (le)(rate(http_request_duration_seconds_bucket{component=\"puma\"}[$__rate_interval])))",
+         "legendFormat": "p99",
+         "refId": "C",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 2,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "C"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#1baf7a"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 10,
+       "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 6,
+        "y": 6
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Очередь запросов Puma",
+       "description": "Запросы, ожидающие свободный поток Puma, и потоки, ждущие соединение с PostgreSQL. В норме 0; устойчиво больше нуля — Puma перегружена (потоков мало), надо смотреть нагрузку.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max(puma_queued_connections{component=\"puma\"})",
+         "legendFormat": "в очереди Puma",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(gitlab_database_connection_pool_waiting{component=\"puma\"})",
+         "legendFormat": "ждут соединения с БД",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 11,
+       "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 12,
+        "y": 6
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Память процессов Ruby",
+       "description": "Резидентная память Puma и Sidekiq и порог встроенного watchdog (около 2 ГиБ): при превышении GitLab перезапускает процесс. Обе линии у порога — подумать о лимитах (общий лимит пода 4,5 ГиБ).",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(ruby_process_resident_memory_bytes{component=\"puma\"})",
+         "legendFormat": "Puma",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(ruby_process_resident_memory_bytes{component=\"sidekiq\"})",
+         "legendFormat": "Sidekiq",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max(gitlab_memwd_max_memory_limit{component=\"puma\"})",
+         "legendFormat": "лимит watchdog (Puma)",
+         "refId": "C",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 1,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "C"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#1baf7a"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 12,
+       "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 18,
+        "y": 6
+       }
+      },
+      {
+       "type": "row",
+       "title": "Sidekiq",
+       "collapsed": false,
+       "id": 13,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 14
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "Задачи в секунду",
+       "description": "Поток фоновых задач. «Поставлено» долго выше «выполнено» — очередь растёт; «с ошибкой» должно быть около нуля.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(sidekiq_jobs_completion_seconds_count{component=\"sidekiq\",job_status=\"done\"}[$__rate_interval]))",
+         "legendFormat": "выполнено",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(sidekiq_jobs_completion_seconds_count{component=\"sidekiq\",job_status=\"fail\"}[$__rate_interval]))",
+         "legendFormat": "с ошибкой",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(sidekiq_enqueued_jobs_total{component=\"sidekiq\"}[$__rate_interval]))",
+         "legendFormat": "поставлено",
+         "refId": "C",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "ops",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 2,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "C"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#1baf7a"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 14,
+       "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 0,
+        "y": 15
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Занятость Sidekiq",
+       "description": "Сколько задач выполняется сейчас и сколько потоков у Sidekiq (5). Упор в потолок надолго — задачи ждут в очереди.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(sidekiq_running_jobs{component=\"sidekiq\"})",
+         "legendFormat": "задач выполняется",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max(sidekiq_concurrency{component=\"sidekiq\"})",
+         "legendFormat": "потоков всего",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 15,
+       "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 6,
+        "y": 15
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Ожидание в очереди",
+       "description": "Среднее время от постановки задачи до старта по срочности (high/low/throttled). У high должно быть доли секунды; рост — Sidekiq не успевает.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum by (urgency)(rate(sidekiq_jobs_queue_duration_seconds_sum{component=\"sidekiq\"}[$__rate_interval])) / sum by (urgency)(rate(sidekiq_jobs_queue_duration_seconds_count{component=\"sidekiq\"}[$__rate_interval]))",
+         "legendFormat": "{{urgency}}",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 2,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 16,
+       "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 12,
+        "y": 15
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Время выполнения задач",
+       "description": "Среднее время выполнения задач по срочности. Резкий рост у high/low — медленная БД, Gitaly или Redis.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum by (urgency)(rate(sidekiq_jobs_completion_seconds_sum{component=\"sidekiq\"}[$__rate_interval])) / sum by (urgency)(rate(sidekiq_jobs_completion_seconds_count{component=\"sidekiq\"}[$__rate_interval]))",
+         "legendFormat": "{{urgency}}",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 2,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 17,
+       "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 18,
+        "y": 15
+       }
+      }
+     ]
+    }
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: git-services
+  namespace: gitlab
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  folderUID: f-git
+  resyncPeriod: 30m
+  json: |-
+    {
+     "uid": "git-services",
+     "title": "GitLab: Gitaly, Workhorse, Redis, Registry",
+     "description": "Хранилище репозиториев (Gitaly), входной прокси (Workhorse), Redis и Container Registry GitLab.",
+     "tags": [
+      "git",
+      "gitlab"
+     ],
+     "timezone": "browser",
+     "schemaVersion": 39,
+     "version": 1,
+     "editable": true,
+     "graphTooltip": 1,
+     "refresh": "1m",
+     "time": {
+      "from": "now-6h",
+      "to": "now"
+     },
+     "timepicker": {
+      "refresh_intervals": [
+       "30s",
+       "1m",
+       "5m",
+       "15m",
+       "1h"
+      ]
+     },
+     "templating": {
+      "list": []
+     },
+     "annotations": {
+      "list": []
+     },
+     "links": [],
+     "panels": [
+      {
+       "type": "row",
+       "title": "Сводка",
+       "collapsed": false,
+       "id": 1,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+       },
+       "panels": []
+      },
+      {
+       "type": "stat",
+       "title": "Gitaly",
+       "description": "Метрики Gitaly собираются. DOWN — репозитории недоступны (clone/push/веб).",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max(up{component=\"gitaly\"})",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [
+          {
+           "type": "value",
+           "options": {
+            "0": {
+             "text": "DOWN",
+             "color": "#d03b3b",
+             "index": 0
+            },
+            "1": {
+             "text": "UP",
+             "color": "#0ca30c",
+             "index": 1
+            }
+           }
+          }
+         ],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#d03b3b",
+            "value": null
+           },
+           {
+            "color": "#0ca30c",
+            "value": 1
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+         "valueSize": 28
+        }
+       },
+       "transparent": false,
+       "id": 2,
+       "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Workhorse",
+       "description": "Метрики Workhorse собираются. DOWN — вход в GitLab (веб, git по HTTP, CI-раннеры) не работает.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max(up{component=\"workhorse\"})",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [
+          {
+           "type": "value",
+           "options": {
+            "0": {
+             "text": "DOWN",
+             "color": "#d03b3b",
+             "index": 0
+            },
+            "1": {
+             "text": "UP",
+             "color": "#0ca30c",
+             "index": 1
+            }
+           }
+          }
+         ],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#d03b3b",
+            "value": null
+           },
+           {
+            "color": "#0ca30c",
+            "value": 1
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+         "valueSize": 28
+        }
+       },
+       "transparent": false,
+       "id": 3,
+       "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 6,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Redis",
+       "description": "Redis отвечает экспортёру (redis_up). DOWN — сессии, кэш и очереди Sidekiq не работают.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "min(redis_up{component=\"redis\"})",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [
+          {
+           "type": "value",
+           "options": {
+            "0": {
+             "text": "DOWN",
+             "color": "#d03b3b",
+             "index": 0
+            },
+            "1": {
+             "text": "UP",
+             "color": "#0ca30c",
+             "index": 1
+            }
+           }
+          }
+         ],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#d03b3b",
+            "value": null
+           },
+           {
+            "color": "#0ca30c",
+            "value": 1
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+         "valueSize": 28
+        }
+       },
+       "transparent": false,
+       "id": 4,
+       "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 12,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Registry",
+       "description": "Метрики Container Registry собираются. DOWN — docker pull/push не работают.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max(up{component=\"registry\"})",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [
+          {
+           "type": "value",
+           "options": {
+            "0": {
+             "text": "DOWN",
+             "color": "#d03b3b",
+             "index": 0
+            },
+            "1": {
+             "text": "UP",
+             "color": "#0ca30c",
+             "index": 1
+            }
+           }
+          }
+         ],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#d03b3b",
+            "value": null
+           },
+           {
+            "color": "#0ca30c",
+            "value": 1
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+         "valueSize": 28
+        }
+       },
+       "transparent": false,
+       "id": 5,
+       "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 18,
+        "y": 1
+       }
+      },
+      {
+       "type": "row",
+       "title": "Gitaly",
+       "collapsed": false,
+       "id": 6,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 5
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "RPC в секунду (топ-5)",
+       "description": "Самые частые методы Gitaly. В покое почти ноль; всплески при clone/push, в CI и индексации.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "topk(5, sum by (grpc_method)(rate(grpc_server_handled_total{component=\"gitaly\"}[$__rate_interval])))",
+         "legendFormat": "{{grpc_method}}",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "ops",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 3,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 7,
+       "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 0,
+        "y": 6
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Ошибки RPC (в час)",
+       "description": "Серьёзные (Internal, Unavailable, DataLoss, DeadlineExceeded…) — проблемы хранилища, в норме 0. Клиентские (NotFound и т.п.) — обычный фон и ошибки запросов.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(grpc_server_handled_total{component=\"gitaly\",grpc_code=~\"Internal|Unavailable|DataLoss|DeadlineExceeded|Unknown|ResourceExhausted\"}[1h]))",
+         "legendFormat": "серьёзные",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(grpc_server_handled_total{component=\"gitaly\",grpc_code=~\"InvalidArgument|NotFound|FailedPrecondition|PermissionDenied|Aborted\"}[1h]))",
+         "legendFormat": "клиентские",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 8,
+       "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 6,
+        "y": 6
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Git-процессы Gitaly",
+       "description": "Работающие git-процессы. Очередь pack-objects устойчиво больше нуля — упор в лимит параллелизма при clone/fetch.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(gitaly_commands_running{component=\"gitaly\"})",
+         "legendFormat": "git-команд",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(gitaly_pack_objects_in_progress{component=\"gitaly\"})",
+         "legendFormat": "pack-objects",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(gitaly_pack_objects_queued{component=\"gitaly\"})",
+         "legendFormat": "pack-objects в очереди",
+         "refId": "C",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(gitaly_catfile_processes{component=\"gitaly\"})",
+         "legendFormat": "cat-file",
+         "refId": "D",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "C"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#1baf7a"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "D"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eda100"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 9,
+       "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 12,
+        "y": 6
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Трафик Git",
+       "description": "Данные, отдаваемые при clone/fetch. Всплески — клонирования больших репозиториев и CI.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(gitaly_pack_objects_served_bytes_total{component=\"gitaly\"}[$__rate_interval]))",
+         "legendFormat": "отдано клиентам",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(gitaly_pack_objects_generated_bytes_total{component=\"gitaly\"}[$__rate_interval]))",
+         "legendFormat": "сгенерировано pack-objects",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "Bps",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 1,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 10,
+       "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 18,
+        "y": 6
+       }
+      },
+      {
+       "type": "row",
+       "title": "Workhorse",
+       "collapsed": false,
+       "id": 11,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 14
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "HTTP по кодам",
+       "description": "Запросы на входе GitLab в секунду по кодам. Основа — опрос CI-раннеров (204). Код 502 — Rails не ответил (бывает при перезапуске), 5xx устойчиво — проблема.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum by (code)(rate(gitlab_workhorse_http_requests_total{component=\"workhorse\"}[$__rate_interval]))",
+         "legendFormat": "{{code}}",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "reqps",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 3,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "normal",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 12,
+       "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 0,
+        "y": 15
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Латентность Workhorse",
+       "description": "Время обработки запросов на входе. Рост p95 — медленный Rails или Gitaly.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "histogram_quantile(0.5, sum by (le)(rate(gitlab_workhorse_http_request_duration_seconds_bucket{component=\"workhorse\"}[$__rate_interval])))",
+         "legendFormat": "p50",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "histogram_quantile(0.95, sum by (le)(rate(gitlab_workhorse_http_request_duration_seconds_bucket{component=\"workhorse\"}[$__rate_interval])))",
+         "legendFormat": "p95",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 3,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 13,
+       "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 6,
+        "y": 15
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Запросы в работе",
+       "description": "Одновременные запросы и git-сессии по HTTP (clone/push). В покое 0–2.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(gitlab_workhorse_http_in_flight_requests{component=\"workhorse\"})",
+         "legendFormat": "HTTP в работе",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(gitlab_workhorse_git_http_sessions_active{component=\"workhorse\"})",
+         "legendFormat": "git по HTTP",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 14,
+       "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 12,
+        "y": 15
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Трафик Workhorse",
+       "description": "Объём HTTP-запросов и ответов на входе GitLab (без git по SSH).",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(gitlab_workhorse_http_request_size_bytes_sum{component=\"workhorse\"}[$__rate_interval]))",
+         "legendFormat": "входящий",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(gitlab_workhorse_http_response_size_bytes_sum{component=\"workhorse\"}[$__rate_interval]))",
+         "legendFormat": "исходящий",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "Bps",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 1,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 15,
+       "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 18,
+        "y": 15
+       }
+      },
+      {
+       "type": "row",
+       "title": "Redis",
+       "collapsed": false,
+       "id": 16,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 23
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "Память Redis",
+       "description": "Память Redis внутри пода GitLab (около 20 МиБ). Лимит maxmemory не задан, поэтому следим за абсолютным ростом: алерт при 1 ГиБ.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(redis_memory_used_bytes{component=\"redis\"})",
+         "legendFormat": "используется",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(redis_memory_used_rss_bytes{component=\"redis\"})",
+         "legendFormat": "RSS",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 1,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 17,
+       "gridPos": {
+        "h": 7,
+        "w": 6,
+        "x": 0,
+        "y": 24
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Клиенты Redis",
+       "description": "Подключения к Redis (Puma, Sidekiq, Workhorse) и клиенты в блокирующем ожидании (Sidekiq BRPOP — это нормально).",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(redis_connected_clients{component=\"redis\"})",
+         "legendFormat": "подключено",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(redis_blocked_clients{component=\"redis\"})",
+         "legendFormat": "заблокировано (ждут)",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 18,
+       "gridPos": {
+        "h": 7,
+        "w": 6,
+        "x": 6,
+        "y": 24
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Команды в секунду",
+       "description": "Нагрузка на Redis, в покое около 200/с. Рост на порядок — всплеск активности Sidekiq или Rails.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(redis_commands_processed_total{component=\"redis\"}[$__rate_interval]))",
+         "legendFormat": "команд/с",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "ops",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": false,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 19,
+       "gridPos": {
+        "h": 7,
+        "w": 6,
+        "x": 12,
+        "y": 24
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Ключи",
+       "description": "Всего ключей во всех базах Redis (около 30 тыс.). Неограниченный рост — утечка (не истекают TTL).",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(redis_db_keys{component=\"redis\"})",
+         "legendFormat": "ключей",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": false,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 20,
+       "gridPos": {
+        "h": 7,
+        "w": 6,
+        "x": 18,
+        "y": 24
+       }
+      },
+      {
+       "type": "row",
+       "title": "Container Registry",
+       "collapsed": false,
+       "id": 21,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 31
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "Запросы по кодам",
+       "description": "Запросы к registry.example.com по кодам. 401 — проба доступности и неавторизованные обращения (норма); 5xx — сбой registry или хранилища.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum by (code)(rate(registry_http_requests_total{component=\"registry\"}[$__rate_interval]))",
+         "legendFormat": "{{code}}",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "reqps",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 3,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "normal",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 22,
+       "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 32
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Латентность Registry",
+       "description": "p95 времени ответа registry (миллисекунды; push больших образов — секунды).",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "histogram_quantile(0.5, sum by (le)(rate(registry_http_request_duration_seconds_bucket{component=\"registry\"}[$__rate_interval])))",
+         "legendFormat": "p50",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "histogram_quantile(0.95, sum by (le)(rate(registry_http_request_duration_seconds_bucket{component=\"registry\"}[$__rate_interval])))",
+         "legendFormat": "p95",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 3,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 23,
+       "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 32
+       }
+      }
+     ]
+    }

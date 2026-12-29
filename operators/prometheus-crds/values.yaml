@@ -1,0 +1,3 @@
+# Только CRD prometheus-operator (ServiceMonitor, PodMonitor, PrometheusRule, Probe, ...): самого Prometheus у нас нет, сбор ведёт VictoriaMetrics.
+# Чарты приложений (Cilium, Longhorn, cert-manager, CNPG, ...) включают свой serviceMonitor, а victoria-metrics-operator конвертирует их в VMServiceScrape/VMPodScrape.
+# Значения по умолчанию подходят.

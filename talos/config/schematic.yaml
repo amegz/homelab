@@ -1,0 +1,7 @@
+# https://factory.talos.dev  -> загрузить этот файл, получить SCHEMATIC_ID
+#   curl -X POST --data-binary @schematic.yaml https://factory.talos.dev/schematics
+customization:
+  systemExtensions:
+    officialExtensions:
+      - siderolabs/iscsi-tools        # longhorn
+      - siderolabs/util-linux-tools   # longhorn

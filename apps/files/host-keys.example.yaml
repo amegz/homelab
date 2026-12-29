@@ -1,0 +1,9 @@
+# Пример: настоящие значения в репозиторий не включены, подставьте свои.
+apiVersion: v1
+kind: Secret
+metadata: {name: sftpgo-host-keys, namespace: files}
+type: Opaque
+stringData:
+  id_rsa: "<SSH_HOST_KEY>"
+  id_ecdsa: "<SSH_HOST_KEY>"
+  id_ed25519: "<SSH_HOST_KEY>"

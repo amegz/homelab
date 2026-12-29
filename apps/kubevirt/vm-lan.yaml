@@ -1,0 +1,54 @@
+# Тестовая ВМка В ДОМАШНЕЙ СЕТИ (сеть lan = мост br0): Ubuntu 24.04, единственный интерфейс в LAN, адрес от роутера (DHCP v4 + SLAAC v6).
+# Доступ: ssh ubuntu@<адрес из LAN> (адрес — в консольном логе или на роутере по MAC 02:00:00:00:00:01); консоль: virtctl vnc -n vms ubuntu-lan
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: ubuntu-lan
+  namespace: vms
+spec:
+  runStrategy: Always
+  dataVolumeTemplates:
+    - metadata: {name: ubuntu-lan-root}
+      spec:
+        source:
+          http: {url: "https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img"}
+        storage:
+          storageClassName: nas-local
+          resources: {requests: {storage: 20Gi}}
+  template:
+    spec:
+      nodeSelector: {role: home}
+      tolerations: [{key: home, operator: Exists}]
+      domain:
+        cpu: {cores: 1}
+        memory: {guest: 2Gi}
+        devices:
+          disks:
+            - {name: root, disk: {bus: virtio}}
+            - {name: cloudinit, disk: {bus: virtio}}
+          interfaces:
+            - {name: lan, bridge: {}, macAddress: "02:00:00:00:00:01"}
+      networks:
+        - {name: lan, multus: {networkName: vms/lan}}
+      volumes:
+        - {name: root, dataVolume: {name: ubuntu-lan-root}}
+        - name: cloudinit
+          cloudInitNoCloud:
+            networkData: |
+              version: 2
+              ethernets:
+                lan:
+                  match: {macaddress: "02:00:00:00:00:01"}
+                  set-name: lan
+                  dhcp4: true
+                  dhcp6: false
+                  accept-ra: true
+            userData: |
+              #cloud-config
+              hostname: ubuntu-lan
+              users:
+                - name: ubuntu
+                  sudo: ALL=(ALL) NOPASSWD:ALL
+                  shell: /bin/bash
+                  ssh_authorized_keys:
+                    - ssh-ed25519 <YOUR_SSH_PUBLIC_KEY> user@host

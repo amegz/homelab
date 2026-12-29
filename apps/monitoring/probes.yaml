@@ -1,0 +1,63 @@
+# Проверки доступности «снаружи» (blackbox на n3) -> VictoriaMetrics. ШАБЛОН не нужен: адреса публичные и постоянные. Нужны CRD VM (operators/victoria-metrics).
+# HTTPS: код ответа, задержка, срок сертификата (probe_ssl_earliest_cert_expiry). TCP: почта (143/465/587), git-ssh (22), SFTP (2222 на n3 и на nas по IPv6).
+# Оценка «сервис жив» делает алерт позже; здесь только сбор.
+# НЕТ проб SMTP:25 и IMAPS:993 на m.example.com: из пода кластера Cilium (socket-LB) подставляет вместо внешнего IP адрес пода Stalwart, и эти два порта
+# отвечают отказом, хотя снаружи оба работают (проверено: баннер 220 по IPv4 и IPv6, TLS 993 с валидным сертификатом, приём реальной почты). Ложные тревоги не нужны:
+# здоровье почты берётся из метрик самой Stalwart и из проб 143/465/587, которые из пода проходят.
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMProbe
+metadata: {name: probe-https, namespace: monitoring}
+spec:
+  jobName: probe-https
+  module: http_ok
+  interval: 60s
+  vmProberSpec: {url: blackbox-prometheus-blackbox-exporter.monitoring.svc:9115}
+  targets:
+    staticConfig:
+      targets:
+        - https://git.example.com/users/sign_in
+        - https://registry.example.com/v2/
+        - https://m.example.com/
+        - https://plex.example.com/identity
+        - https://files.example.com/
+        - https://sync.example.com/
+        - https://photo.example.com/api/server/ping
+        - https://home.example.com/
+        - https://vms.example.com/
+        - https://mailadmin.example.com/
+        - https://longhorn.example.com/
+        - https://hubble.example.com/
+        - https://grafana.example.com/login
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMProbe
+metadata: {name: probe-imap, namespace: monitoring}
+spec:
+  jobName: probe-imap
+  module: imap_banner
+  interval: 60s
+  vmProberSpec: {url: blackbox-prometheus-blackbox-exporter.monitoring.svc:9115}
+  targets:
+    staticConfig:
+      targets:
+        - mail.example.com:143
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMProbe
+metadata: {name: probe-tcp, namespace: monitoring}
+spec:
+  jobName: probe-tcp
+  module: tcp_connect
+  interval: 60s
+  vmProberSpec: {url: blackbox-prometheus-blackbox-exporter.monitoring.svc:9115}
+  targets:
+    staticConfig:
+      targets:
+        - mail.example.com:465
+        - mail.example.com:587
+        - git.example.com:22
+        - files.example.com:2222
+        - nas.example.com:2222
+        - nas.example.com:24400
+        - nas.example.com:22000

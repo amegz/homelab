@@ -1,0 +1,44 @@
+# Доставка алертов Grafana в Telegram: группа alerts_group (chat_id -1000000000000), бот alerts_bot (@example_alerts_bot), токен — секрет telegram-bot (telegram-bot.yaml).
+# Здесь ТОЛЬКО доставка (contact point + корневая политика). Правила алертов (GrafanaAlertRuleGroup) — отдельно, рядом с приложениями.
+# Сообщение: HTML-разметка Telegram (parse_mode HTML), значок по важности (label severity: critical / warning / иначе инфо), «Решено» при снятии алерта.
+# Поля правила: alertname (жирным), annotations.summary и description, label instance (моноширинным), ссылки «Заглушить» и «График» (если у правила есть панель).
+# Все значения экранируем фильтром html (иначе <, > и & в тексте ломают разметку Telegram).
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaContactPoint
+metadata: {name: telegram, namespace: monitoring}
+spec:
+  instanceSelector: {matchLabels: {dashboards: grafana}}
+  name: telegram
+  type: telegram
+  settings:
+    chatid: "-1000000000000"
+    parse_mode: HTML
+    message: |-
+      {{ range $i, $a := .Alerts }}{{ if $i }}
+
+      {{ end }}{{ if eq $a.Status "resolved" }}✅ <b>Решено</b>{{ else if eq $a.Labels.severity "critical" }}🔴 <b>Авария</b>{{ else if eq $a.Labels.severity "warning" }}🟠 <b>Предупреждение</b>{{ else }}🔵 <b>Информация</b>{{ end }}
+      <b>{{ $a.Labels.alertname | html }}</b>
+      {{- with $a.Annotations.summary }}
+      {{ . | html }}{{ end }}
+      {{- with $a.Annotations.description }}
+      <i>{{ . | html }}</i>{{ end }}
+      {{- with $a.Labels.instance }}
+      🖥 <code>{{ . | html }}</code>{{ end }}
+      🔕 <a href="{{ $a.SilenceURL | html }}">Заглушить</a>{{ with $a.PanelURL }} · 📈 <a href="{{ . | html }}">График</a>{{ end }}{{ end }}
+  valuesFrom:
+  - targetPath: bottoken
+    valueFrom: {secretKeyRef: {name: telegram-bot, key: token}}
+---
+# Корневая политика: всё уходит в telegram. Группировка по имени правила, повтор раз в 4 часа, пока алерт не снят.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaNotificationPolicy
+metadata: {name: root, namespace: monitoring}
+spec:
+  instanceSelector: {matchLabels: {dashboards: grafana}}
+  resyncPeriod: 5m          # политика применяется раньше contact point (гонка при первой установке) — повтор через 5 мин исправляет сам
+  route:
+    receiver: telegram
+    group_by: [alertname, grafana_folder]
+    group_wait: 30s
+    group_interval: 5m
+    repeat_interval: 4h

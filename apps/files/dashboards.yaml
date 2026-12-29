@@ -1,0 +1,2048 @@
+# Дашборд и алерты SFTPGo (папка Grafana f-home). СГЕНЕРИРОВАНО apps/files/dashboards.py — руками не править.
+# Применяет apps/monitoring/dashboards.sh. Метрики: SFTPGo (job files/sftpgo), cAdvisor для haproxy sftp-edge на n3, kube-state-metrics.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: files-sftpgo
+  namespace: files
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  folderUID: f-home
+  resyncPeriod: 30m
+  json: |-
+    {
+     "uid": "files-sftpgo",
+     "title": "SFTPGo — файлы",
+     "description": "SFTPGo на nas: файловый менеджер (web) и SFTP; входы, передачи, ресурсы и IPv4-вход через haproxy на n3.",
+     "tags": [
+      "home",
+      "files",
+      "sftp"
+     ],
+     "timezone": "browser",
+     "schemaVersion": 39,
+     "version": 1,
+     "editable": true,
+     "graphTooltip": 1,
+     "refresh": "1m",
+     "time": {
+      "from": "now-6h",
+      "to": "now"
+     },
+     "timepicker": {
+      "refresh_intervals": [
+       "30s",
+       "1m",
+       "5m",
+       "15m",
+       "1h"
+      ]
+     },
+     "templating": {
+      "list": []
+     },
+     "annotations": {
+      "list": []
+     },
+     "links": [],
+     "panels": [
+      {
+       "type": "row",
+       "title": "Сводка",
+       "collapsed": false,
+       "id": 1,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+       },
+       "panels": []
+      },
+      {
+       "type": "stat",
+       "title": "SFTPGo",
+       "description": "Отдаёт ли SFTPGo метрики. DOWN — под лежит: SFTP и web files.example.com недоступны.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "up{job=\"files/sftpgo\"}",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [
+          {
+           "type": "value",
+           "options": {
+            "0": {
+             "text": "DOWN",
+             "color": "#d03b3b",
+             "index": 0
+            },
+            "1": {
+             "text": "UP",
+             "color": "#0ca30c",
+             "index": 1
+            }
+           }
+          }
+         ],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#d03b3b",
+            "value": null
+           },
+           {
+            "color": "#0ca30c",
+            "value": 1
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 2,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "База данных",
+       "description": "Доступность хранилища пользователей и сессий SFTPGo (SQLite в /var/lib/sftpgo-state). DOWN — входы невозможны.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sftpgo_dataprovider_availability{job=\"files/sftpgo\"}",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [
+          {
+           "type": "value",
+           "options": {
+            "0": {
+             "text": "DOWN",
+             "color": "#d03b3b",
+             "index": 0
+            },
+            "1": {
+             "text": "UP",
+             "color": "#0ca30c",
+             "index": 1
+            }
+           }
+          }
+         ],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#d03b3b",
+            "value": null
+           },
+           {
+            "color": "#0ca30c",
+            "value": 1
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 3,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Соединения сейчас",
+       "description": "Активные соединения SFTP и web-клиента прямо сейчас.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sftpgo_active_connections{job=\"files/sftpgo\"}",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [],
+         "color": {
+          "mode": "fixed",
+          "fixedColor": "#2a78d6"
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 4,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Успешных входов за 24 ч",
+       "description": "Успешные аутентификации за сутки (SFTP по ключу и вход через OIDC GitLab).",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(sftpgo_login_ok_total{job=\"files/sftpgo\"}[1d]))",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [],
+         "color": {
+          "mode": "fixed",
+          "fixedColor": "#2a78d6"
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 5,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Неудачных входов за 24 ч",
+       "description": "Отказы аутентификации за сутки. Единицы-десятки — фоновый перебор паролей из интернета (порт 2222 открыт), сотни — серьёзная атака или сломанный клиент. Вход только по ключам, поэтому подбор пароля безуспешен.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(sftpgo_login_ko_total{job=\"files/sftpgo\"}[1d]))",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#0ca30c",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 10
+           },
+           {
+            "color": "#d03b3b",
+            "value": 50
+           }
+          ]
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 6,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Передано за 24 ч",
+       "description": "Объём файлов, переданных через SFTPGo за сутки (загрузки и скачивания вместе).",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(sftpgo_upload_size{job=\"files/sftpgo\"}[1d])) + sum(increase(sftpgo_download_size{job=\"files/sftpgo\"}[1d]))",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "mappings": [],
+         "color": {
+          "mode": "fixed",
+          "fixedColor": "#2a78d6"
+         },
+         "decimals": 1
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 7,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 1
+       }
+      },
+      {
+       "type": "row",
+       "title": "Подключения и входы",
+       "collapsed": false,
+       "id": 8,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 5
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "Активные соединения",
+       "description": "Число одновременных соединений. Постоянно растущая линия — зависшие сессии.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sftpgo_active_connections{job=\"files/sftpgo\"}",
+         "legendFormat": "соединения",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "min": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 9,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 6
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Входы: успех и отказ",
+       "description": "Попытки входа за интервал. Одиночные отказы группами по 3 — боты, перебирающие пароли; алерт files-login-failures срабатывает на серию от 10 отказов за 15 минут.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(sftpgo_login_ok_total{job=\"files/sftpgo\"}[$__rate_interval]))",
+         "legendFormat": "успешные",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(sftpgo_login_ko_total{job=\"files/sftpgo\"}[$__rate_interval]))",
+         "legendFormat": "отказы",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "min": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 10,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 6
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Попытки по способам входа",
+       "description": "Чем пытаются войти. Легитимный вход — ключ (SFTP) и OIDC (web). Пароль у нас отключён, поэтому его попытки — это сканеры.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(sftpgo_public_key_login_attempts_total{job=\"files/sftpgo\"}[$__rate_interval]))",
+         "legendFormat": "ключ SSH",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(sftpgo_idp_login_attempts_total{job=\"files/sftpgo\"}[$__rate_interval]))",
+         "legendFormat": "OIDC (GitLab)",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(sftpgo_password_login_attempts_total{job=\"files/sftpgo\"}[$__rate_interval]))",
+         "legendFormat": "пароль",
+         "refId": "C",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(sftpgo_keyboard_interactive_login_attempts_total{job=\"files/sftpgo\"}[$__rate_interval]))",
+         "legendFormat": "keyboard-interactive",
+         "refId": "D",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "min": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "C"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#1baf7a"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "D"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eda100"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 11,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 6
+       }
+      },
+      {
+       "type": "row",
+       "title": "Передача данных",
+       "collapsed": false,
+       "id": 12,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 14
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "Скорость передачи",
+       "description": "Скорость файловых передач через SFTPGo (без служебного трафика). Загрузка на tank и скачивание с него.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(sftpgo_upload_size{job=\"files/sftpgo\"}[$__rate_interval]))",
+         "legendFormat": "загрузка на nas",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(sftpgo_download_size{job=\"files/sftpgo\"}[$__rate_interval]))",
+         "legendFormat": "скачивание с nas",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "Bps",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 1,
+         "min": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 13,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 15
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Передачи и ошибки",
+       "description": "Число завершённых передач за интервал и ошибки передач (обрыв, нет места, нет прав). Ошибки должны быть нулевыми.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(sftpgo_uploads_total{job=\"files/sftpgo\"}[$__rate_interval]))",
+         "legendFormat": "загрузок",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(sftpgo_downloads_total{job=\"files/sftpgo\"}[$__rate_interval]))",
+         "legendFormat": "скачиваний",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(sftpgo_upload_errors_total{job=\"files/sftpgo\"}[$__rate_interval])) + sum(increase(sftpgo_download_errors_total{job=\"files/sftpgo\"}[$__rate_interval]))",
+         "legendFormat": "ошибок",
+         "refId": "C",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "min": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "C"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#1baf7a"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 14,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 15
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "HTTP-запросы (web и API)",
+       "description": "Запросы к web-интерфейсу и API SFTPGo (включая пробы). Рост 5xx — внутренняя ошибка SFTPGo, смотреть логи пода; 4xx — обращения без авторизации и к несуществующим путям, фоново нормально.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(sftpgo_http_req_total{job=\"files/sftpgo\"}[$__rate_interval]))",
+         "legendFormat": "все",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(sftpgo_http_client_errors_total{job=\"files/sftpgo\"}[$__rate_interval]))",
+         "legendFormat": "4xx",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(sftpgo_http_server_errors_total{job=\"files/sftpgo\"}[$__rate_interval]))",
+         "legendFormat": "5xx",
+         "refId": "C",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "reqps",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 2,
+         "min": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "C"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#1baf7a"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 15,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 15
+       }
+      },
+      {
+       "type": "row",
+       "title": "SSH",
+       "collapsed": false,
+       "id": 16,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 23
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "Начальные SSH-подключения",
+       "description": "Каждое новое SSH-подключение начинается с пробного «none»-запроса, поэтому метрика отражает число подключений (включая сканеры и пробы доступности порта 2222).",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(sftpgo_no_auth_total{job=\"files/sftpgo\"}[$__rate_interval]))",
+         "legendFormat": "none-аутентификация",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "min": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 17,
+       "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 24
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "SSH-команды (scp, rsync)",
+       "description": "Команды поверх SSH (scp/rsync/git) и их ошибки. Для обычного sftp-клиента остаются нулевыми.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(sftpgo_ssh_commands_total{job=\"files/sftpgo\"}[$__rate_interval]))",
+         "legendFormat": "команд",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(sftpgo_ssh_command_errors_total{job=\"files/sftpgo\"}[$__rate_interval]))",
+         "legendFormat": "ошибок",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "min": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 18,
+       "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 24
+       }
+      },
+      {
+       "type": "row",
+       "title": "Ресурсы",
+       "collapsed": false,
+       "id": 19,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 31
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "CPU SFTPGo",
+       "description": "Использование процессором процесса SFTPGo в ядрах (1 = одно ядро). Запрос пода — 0,1 ядра. cAdvisor для подов nas не собирается, поэтому показана метрика самого процесса.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "rate(process_cpu_seconds_total{job=\"files/sftpgo\"}[$__rate_interval])",
+         "legendFormat": "CPU (ядер)",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 3,
+         "min": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 20,
+       "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 32
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Память SFTPGo",
+       "description": "Резидентная память против лимита контейнера (2 ГиБ). Приближение к лимиту — риск OOM при больших передачах.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "process_resident_memory_bytes{job=\"files/sftpgo\"}",
+         "legendFormat": "RSS процесса",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max(kube_pod_container_resource_limits{exported_namespace=\"files\",exported_container=\"sftpgo\",resource=\"memory\"})",
+         "legendFormat": "лимит контейнера",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 1,
+         "min": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 21,
+       "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 32
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "sftp-edge (haproxy на n3): трафик",
+       "description": "IPv4-вход SFTP: haproxy на n3 пересылает соединения на nas с PROXY protocol. Если трафика нет, а клиенты по IPv4 жалуются — смотреть под sftp-edge (kubectl -n files get pods).",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(container_network_receive_bytes_total{namespace=\"files\",pod=~\"sftp-edge-.*\"}[$__rate_interval]))",
+         "legendFormat": "приём",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(container_network_transmit_bytes_total{namespace=\"files\",pod=~\"sftp-edge-.*\"}[$__rate_interval]))",
+         "legendFormat": "отдача",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "Bps",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 1,
+         "min": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 22,
+       "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 32
+       }
+      },
+      {
+       "type": "row",
+       "title": "Детали",
+       "collapsed": false,
+       "id": 23,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 39
+       },
+       "panels": []
+      },
+      {
+       "type": "table",
+       "title": "Входы по способам (с запуска пода)",
+       "description": "Накопленные с момента запуска пода попытки, успехи и отказы по способам входа. Ожидаемо: успехи — у ключа SSH и OIDC; отказы — у пароля (пароль отключён, это сканеры).",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max by(method)(label_replace(sftpgo_password_login_attempts_total{job=\"files/sftpgo\"}, \"method\", \"пароль\", \"\", \"\") or label_replace(sftpgo_public_key_login_attempts_total{job=\"files/sftpgo\"}, \"method\", \"ключ SSH\", \"\", \"\") or label_replace(sftpgo_idp_login_attempts_total{job=\"files/sftpgo\"}, \"method\", \"OIDC (GitLab)\", \"\", \"\") or label_replace(sftpgo_keyboard_interactive_login_attempts_total{job=\"files/sftpgo\"}, \"method\", \"keyboard-interactive\", \"\", \"\") or label_replace(sftpgo_key_and_password_login_attempts_total{job=\"files/sftpgo\"}, \"method\", \"ключ + пароль\", \"\", \"\") or label_replace(sftpgo_tls_cert_login_attempts_total{job=\"files/sftpgo\"}, \"method\", \"TLS-сертификат\", \"\", \"\"))",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "instant": true,
+         "range": false,
+         "format": "table"
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max by(method)(label_replace(sftpgo_password_login_ok_total{job=\"files/sftpgo\"}, \"method\", \"пароль\", \"\", \"\") or label_replace(sftpgo_public_key_login_ok_total{job=\"files/sftpgo\"}, \"method\", \"ключ SSH\", \"\", \"\") or label_replace(sftpgo_idp_login_ok_total{job=\"files/sftpgo\"}, \"method\", \"OIDC (GitLab)\", \"\", \"\") or label_replace(sftpgo_keyboard_interactive_login_ok_total{job=\"files/sftpgo\"}, \"method\", \"keyboard-interactive\", \"\", \"\") or label_replace(sftpgo_key_and_password_login_ok_total{job=\"files/sftpgo\"}, \"method\", \"ключ + пароль\", \"\", \"\") or label_replace(sftpgo_tls_cert_login_ok_total{job=\"files/sftpgo\"}, \"method\", \"TLS-сертификат\", \"\", \"\"))",
+         "legendFormat": "",
+         "refId": "B",
+         "editorMode": "code",
+         "instant": true,
+         "range": false,
+         "format": "table"
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max by(method)(label_replace(sftpgo_password_login_ko_total{job=\"files/sftpgo\"}, \"method\", \"пароль\", \"\", \"\") or label_replace(sftpgo_public_key_login_ko_total{job=\"files/sftpgo\"}, \"method\", \"ключ SSH\", \"\", \"\") or label_replace(sftpgo_idp_login_ko_total{job=\"files/sftpgo\"}, \"method\", \"OIDC (GitLab)\", \"\", \"\") or label_replace(sftpgo_keyboard_interactive_login_ko_total{job=\"files/sftpgo\"}, \"method\", \"keyboard-interactive\", \"\", \"\") or label_replace(sftpgo_key_and_password_login_ko_total{job=\"files/sftpgo\"}, \"method\", \"ключ + пароль\", \"\", \"\") or label_replace(sftpgo_tls_cert_login_ko_total{job=\"files/sftpgo\"}, \"method\", \"TLS-сертификат\", \"\", \"\"))",
+         "legendFormat": "",
+         "refId": "C",
+         "editorMode": "code",
+         "instant": true,
+         "range": false,
+         "format": "table"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "custom": {
+          "align": "auto",
+          "cellOptions": {
+           "type": "auto"
+          },
+          "inspect": false
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Попыток"
+          },
+          "properties": [
+           {
+            "id": "unit",
+            "value": "short"
+           },
+           {
+            "id": "decimals",
+            "value": 0
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Успешно"
+          },
+          "properties": [
+           {
+            "id": "unit",
+            "value": "short"
+           },
+           {
+            "id": "decimals",
+            "value": 0
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Отказов"
+          },
+          "properties": [
+           {
+            "id": "unit",
+            "value": "short"
+           },
+           {
+            "id": "decimals",
+            "value": 0
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+         "show": false
+        },
+        "sortBy": []
+       },
+       "transparent": false,
+       "transformations": [
+        {
+         "id": "joinByField",
+         "options": {
+          "byField": "method",
+          "mode": "outer"
+         }
+        },
+        {
+         "id": "organize",
+         "options": {
+          "excludeByName": {
+           "Time": true,
+           "Time 1": true,
+           "Time 2": true,
+           "Time 3": true
+          },
+          "indexByName": {
+           "method": 0,
+           "Value #A": 1,
+           "Value #B": 2,
+           "Value #C": 3
+          },
+          "renameByName": {
+           "method": "Способ",
+           "Value #A": "Попыток",
+           "Value #B": "Успешно",
+           "Value #C": "Отказов"
+          }
+         }
+        }
+       ],
+       "id": 24,
+       "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 40
+       }
+      }
+     ]
+    }

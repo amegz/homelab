@@ -1,0 +1,10 @@
+# Метрики KubeVirt (virt-api, virt-controller, virt-handler, virt-operator, ВМки kubevirt_vmi_*) для VictoriaMetrics (apps/monitoring).
+# Свой ServiceMonitor в git: оператор KubeVirt создаёт его сам только в «своём» namespace мониторинга, которого у нас нет. Сервис kubevirt-prometheus-metrics создаёт оператор.
+# Эндпоинты — https на 443 с самоподписанным сертификатом. Нужны CRD ServiceMonitor (operators/prometheus-crds).
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata: {name: kubevirt, namespace: kubevirt}
+spec:
+  selector: {matchLabels: {prometheus.kubevirt.io: "true"}}
+  endpoints:
+  - {port: metrics, scheme: https, tlsConfig: {insecureSkipVerify: true}, interval: 30s}

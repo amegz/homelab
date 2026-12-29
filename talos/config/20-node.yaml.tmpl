@@ -1,0 +1,57 @@
+# Установка на диск и сеть ноды m.example.com.
+# e187c9b90f773cd8c84e5a3265c5554ee787b2fe67b508d9f955e90e7ae8c96c получить: curl -X POST --data-binary @schematic.yaml https://factory.talos.dev/schematics
+apiVersion: v1alpha1
+kind: UnattendedInstallConfig
+installer:
+  image: factory.talos.dev/metal-installer/${SCHEMATIC_ID}:${TALOS_VERSION}
+provisioning:
+  diskSelector:
+    match: disk.dev_path == "/dev/vda"
+  wipe: true                      # на диске сейчас Ubuntu
+---
+# имя интерфейса у Talos может быть любым (eth0/ens3/enp0s3), поэтому выбираем по MAC
+apiVersion: v1alpha1
+kind: LinkAliasConfig
+name: net0
+selector:
+  match: glob("${NODE_MAC}", mac(link.permanent_addr))
+---
+apiVersion: v1alpha1
+kind: LinkConfig
+name: net0
+addresses:
+  - address: ${NODE_V4}/${NODE_V4_PREFIX}
+  - address: ${NODE_V6}/${NODE_V6_PREFIX}
+routes:
+  - gateway: ${GW_V4}         # destination не задан => default route
+  - gateway: ${GW_V6}
+---
+apiVersion: v1alpha1
+kind: HostnameConfig
+hostname: ${NODE_FQDN}
+---
+apiVersion: v1alpha1
+kind: ResolverConfig
+nameservers:
+  - address: ${DNS1}
+  - address: ${DNS2}
+  - address: ${DNS3}
+hostDNS:
+  enabled: true
+  forwardKubeDNSToHost: true
+---
+apiVersion: v1alpha1
+kind: TimeSyncConfig
+ntp:
+  servers:
+    - pool.ntp.org
+    - pool.ntp.org
+  useNTS: false
+---
+# IPv6 первым в адресах ноды (единообразно с остальными: INTERNAL-IP в kubectl, основное семейство подов v6). Мерж с KubeNodeConfig из 10-cluster.yaml.
+apiVersion: v1alpha1
+kind: KubeNodeConfig
+nodeIP:
+  validSubnets:
+    - ${NODE_V6}/128
+    - ${NODE_V4}/32

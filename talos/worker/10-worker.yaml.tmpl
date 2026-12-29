@@ -1,0 +1,47 @@
+# ШАБЛОН (значения: cluster.env + worker-lab.env; рендерит lab/add-worker.sh). Воркер в лабе. Имитирует git.example.com (Hetzner): UEFI, DHCP /32 + шлюз вне подсети, IPv6 статикой + fe80::1.
+# На проде для такой ноды: MAC, v6-адрес и installer-образ заменить на реальные (на Hetzner можно platform hcloud).
+apiVersion: v1alpha1
+kind: UnattendedInstallConfig
+installer:
+  image: factory.talos.dev/metal-installer/${SCHEMATIC_ID}:${TALOS_VERSION}
+provisioning:
+  diskSelector:
+    match: disk.dev_path == "/dev/vda"
+  wipe: true
+---
+apiVersion: v1alpha1
+kind: LinkAliasConfig
+name: net0
+selector:
+  match: glob("${W_MAC}", mac(link.permanent_addr))
+---
+apiVersion: v1alpha1
+kind: DHCPv4Config
+name: net0
+---
+apiVersion: v1alpha1
+kind: LinkConfig
+name: net0
+addresses:
+  - address: ${W_V6}
+routes:
+  - gateway: ${W_GW_V6}
+---
+apiVersion: v1alpha1
+kind: HostnameConfig
+hostname: ${W_FQDN}
+---
+apiVersion: v1alpha1
+kind: KubeNodeConfig
+labels:
+  location: ${W_LOCATION}
+---
+# dual-stack, как на control plane (иначе kubelet выберет только IPv4)
+apiVersion: v1alpha1
+kind: KubeNetworkConfig
+podSubnets:
+  - 10.244.0.0/16
+  - fd00:10:244::/56
+serviceSubnets:
+  - 10.96.0.0/12
+  - fd00:10:96::/108

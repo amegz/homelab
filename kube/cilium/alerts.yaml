@@ -1,0 +1,539 @@
+# Алерты Grafana для Cilium (агенты, operator, Envoy шлюза, дропы, BPF-карты, политики).
+# Сгенерировано kube/cilium/dashboards.py — НЕ ПРАВИТЬ РУКАМИ. Доставка — корневая политика (Telegram).
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaAlertRuleGroup
+metadata:
+  name: cilium
+  namespace: kube-system
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  folderUID: f-network
+  interval: 1m
+  name: cilium
+  rules:
+  - uid: cilium-agent-down
+    title: 'Cilium: агент недоступен'
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: 'Cilium: агент на ноде {{ $labels.node }} не отвечает'
+      description: 'Метрики агента Cilium не собираются 5+ минут: агент упал, нода недоступна или под перезапускается. Без агента у подов на ноде нет сети и политик. Проверить: kubectl -n kube-system get pods -l k8s-app=cilium -o wide; kubectl -n kube-system logs <pod> -c cilium-agent. Нода nas/n3 могла просто перезагружаться планово.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: &id001
+          type: prometheus
+          uid: victoriametrics
+        expr: (up{job="cilium-agent"} == 0 or absent(up{job="cilium-agent"})) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: cilium-ds-not-ready
+    title: 'Cilium: под агента/Envoy не Ready'
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: 'Cilium: DaemonSet {{ $labels.daemonset }} — не все поды Ready'
+      description: 'Один или несколько подов DaemonSet не проходят readiness. Для cilium это сеть ноды, для cilium-envoy — входной шлюз. Проверить: kubectl -n kube-system get pods -l ''k8s-app in (cilium,cilium-envoy)'' -o wide; kubectl -n kube-system describe pod <имя>.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (kube_daemonset_status_desired_number_scheduled{exported_namespace="kube-system",daemonset=~"cilium|cilium-envoy"} - on(daemonset) kube_daemonset_status_number_ready{exported_namespace="kube-system",daemonset=~"cilium|cilium-envoy"} > 0) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: cilium-envoy-down
+    title: 'Cilium: Envoy недоступен'
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: 'Cilium: Envoy на ноде {{ $labels.node }} не отвечает'
+      description: 'cilium-envoy на ноде недоступен 5+ минут. Через него идёт весь входящий трафик Gateway (веб-панели, GitLab, почтовые админки): сайты на этой ноде не откроются. Проверить: kubectl -n kube-system get pods -l k8s-app=cilium-envoy -o wide; kubectl -n kube-system logs <pod>.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (up{job="cilium-envoy"} == 0 or absent(up{job="cilium-envoy"})) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: cilium-operator-down
+    title: 'Cilium: operator недоступен'
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'Cilium: operator недоступен'
+      description: 'Operator не отвечает 10+ минут. Работающая сеть не ломается, но не выдаются адреса LoadBalancer IPAM, не чистятся identity и не обновляются Gateway/Ingress ресурсы. Проверить: kubectl -n kube-system get deploy cilium-operator; kubectl -n kube-system logs deploy/cilium-operator.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (up{job="cilium-operator"} == 0 or absent(up{job="cilium-operator"})) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: cilium-endpoints-not-ready
+    title: 'Cilium: endpoints не ready'
+    condition: C
+    for: 15m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'Cilium: на ноде {{ $labels.node }} endpoints не ready уже 15+ минут'
+      description: 'Есть endpoints, застрявшие в ожидании identity / регенерации / отключения. Обычно это под со сломанной сетью. Посмотреть: kubectl -n kube-system exec <cilium-под ноды> -c cilium-agent -- cilium-dbg endpoint list | grep -v ready. Помогает пересоздание проблемного пода; если на ноде таких много — рестарт агента cilium. (Состояние restoring не учитывается: метрика залипает.)'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (sum by (node)(cilium_endpoint_state{endpoint_state=~"waiting-for-identity|waiting-to-regenerate|regenerating|disconnecting|invalid"}) > 0) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: cilium-drops-spike
+    title: 'Cilium: всплеск дропов'
+    condition: C
+    for: 15m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'Cilium: на ноде {{ $labels.node }} устойчиво много дропов пакетов (> 5/с)'
+      description: 'Норма в кластере — до 1,5 дропов/с (ICMPv6 и Policy denied). Больше 5/с дольше 15 минут: смотреть причину на дашборде «Cilium: обзор» (панель «Дропы по причинам») и в Hubble (https://hubble.example.com): Policy denied — недавно добавленная политика закрыла нужный трафик; CT/Invalid — проблема сети/MTU.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (sum by (node)(rate(cilium_drop_count_total[10m])) > 5) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: cilium-bpf-map-pressure
+    title: 'Cilium: BPF-карта заполнена > 90%'
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: 'Cilium: BPF-карта {{ $labels.map_name }} на ноде {{ $labels.node }} заполнена > 90 %'
+      description: 'Карта почти полна — новые соединения/записи начнут отбрасываться. Для ct_*/nat: возможна атака или утечка соединений (смотреть Hubble на источник); для ipcache/lb — слишком много сервисов/подов. Увеличить лимит в kube/cilium/values.yaml (bpf.ctTcpMax / bpf.mapDynamicSizeRatio) и перезапустить агент (Cilium читает настройки только при старте).'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (cilium_bpf_map_pressure > 0.9) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: cilium-policy-import-errors
+    title: 'Cilium: ошибки импорта политик'
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'Cilium: на ноде {{ $labels.node }} не применяются сетевые политики'
+      description: 'Агент не смог загрузить или удалить политику (outcome=fail). Трафик может идти не по задуманным правилам. Проверить: kubectl get ciliumnetworkpolicies,ciliumclusterwidenetworkpolicies -A; kubectl -n kube-system logs <cilium-под ноды> -c cilium-agent | grep -i policy.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (sum by (node)(increase(cilium_policy_change_total{outcome="fail"}[15m])) > 0) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: cilium-controllers-failing
+    title: 'Cilium: падающие контроллеры агента'
+    condition: C
+    for: 15m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'Cilium: на ноде {{ $labels.node }} падают внутренние контроллеры'
+      description: 'Внутренний контроллер агента (синхронизация с API, GC, регенерация) стабильно завершается ошибкой. Посмотреть список: kubectl -n kube-system exec <cilium-под ноды> -c cilium-agent -- cilium-dbg status --all-controllers | grep -iv ok. Если ошибка связана с apiserver — проверить control plane на m.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (cilium_controllers_failing > 0) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: cilium-envoy-cert-expiring
+    title: 'Envoy: сертификат в шлюзе скоро истечёт'
+    condition: C
+    for: 1h
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: Envoy на ноде {{ $labels.node }} отдаёт TLS-сертификат, который истекает меньше чем через 7 дней
+      description: 'cert-manager обязан продлевать сертификаты за 30 дней, значит обновлённый сертификат не дошёл до шлюза (или продление сломано). Проверить: kubectl get certificate -A; kubectl -n gateway describe certificate <имя>; секреты в ns cilium-secrets (kubectl -n cilium-secrets get secrets); при необходимости рестарт cilium-envoy на ноде. См. также алерты cert-manager.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (envoy_server_days_until_first_cert_expiring < 7) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  resyncPeriod: 30m

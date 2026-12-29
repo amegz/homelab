@@ -1,0 +1,11 @@
+# Grafana снаружи: https://${GRAFANA_FQDN} (листенер https-grafana и сертификат grafana-example-com — kube/gateway/gateway.yaml). Gateway -> Grafana напрямую: вход делает сама Grafana (OIDC GitLab).
+# Таймаут запроса выключен (0s): Grafana Live держит долгие соединения.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: grafana, namespace: monitoring}
+spec:
+  parentRefs: [{name: public, namespace: gateway, sectionName: https-grafana}]
+  hostnames: [${GRAFANA_FQDN}]
+  rules:
+  - timeouts: {request: 0s}
+    backendRefs: [{name: grafana-service, port: 3000}]

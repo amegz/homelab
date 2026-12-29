@@ -1,0 +1,6 @@
+# Постоянный namespace для ВМок (privileged: virt-launcher, мосты). Сети isolated/lan — nad-isolated.yaml, nad-lan.yaml (в этом же namespace).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: vms
+  labels: {pod-security.kubernetes.io/enforce: privileged}

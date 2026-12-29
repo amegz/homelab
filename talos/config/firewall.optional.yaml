@@ -1,0 +1,35 @@
+# НЕ ТЕСТИРОВАЛОСЬ. У ноды белый IP, Talos API (50000) и kube-apiserver (6443) торчат в интернет.
+# Применять только после того, как кластер заработал и проверено на копии ВМ,
+# иначе легко потерять доступ. ADMIN_IP заменить на свой адрес/подсеть.
+---
+apiVersion: v1alpha1
+kind: NetworkDefaultActionConfig
+ingress: block
+---
+apiVersion: v1alpha1
+kind: NetworkRuleConfig
+name: talos-api
+portSelector:
+  ports: [50000]
+  protocol: tcp
+ingress:
+  - subnet: ADMIN_IP/32
+---
+apiVersion: v1alpha1
+kind: NetworkRuleConfig
+name: kube-api
+portSelector:
+  ports: [6443]
+  protocol: tcp
+ingress:
+  - subnet: ADMIN_IP/32
+---
+apiVersion: v1alpha1
+kind: NetworkRuleConfig
+name: http-https
+portSelector:
+  ports: [80, 443]
+  protocol: tcp
+ingress:
+  - subnet: 0.0.0.0/0
+# для будущих нод: udp 51871 (wireguard cilium), udp 8472 (vxlan), tcp 2379-2380, tcp 10250

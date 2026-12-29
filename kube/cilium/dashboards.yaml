@@ -1,0 +1,3528 @@
+# Дашборды Grafana для Cilium (обзор и входной шлюз Gateway).
+# Сгенерировано kube/cilium/dashboards.py — НЕ ПРАВИТЬ РУКАМИ, править генератор и запускать заново.
+# Применяет apps/monitoring/dashboards.sh (namespace kube-system, папка Grafana f-network).
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: cilium-overview
+  namespace: kube-system
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  folderUID: f-network
+  resyncPeriod: 30m
+  json: |-
+    {
+     "uid": "cilium-overview",
+     "title": "Cilium: обзор",
+     "description": "Сеть кластера: агенты Cilium на трёх нодах, endpoints, дропы, политики, BPF-карты и Hubble. Входной шлюз (Envoy) — на дашборде «Входной шлюз (Gateway)».",
+     "tags": [
+      "network",
+      "cilium"
+     ],
+     "timezone": "browser",
+     "schemaVersion": 39,
+     "version": 1,
+     "editable": true,
+     "graphTooltip": 1,
+     "refresh": "1m",
+     "time": {
+      "from": "now-6h",
+      "to": "now"
+     },
+     "timepicker": {
+      "refresh_intervals": [
+       "30s",
+       "1m",
+       "5m",
+       "15m",
+       "1h"
+      ]
+     },
+     "templating": {
+      "list": [
+       {
+        "name": "node",
+        "label": "Нода",
+        "type": "query",
+        "datasource": {
+         "type": "prometheus",
+         "uid": "victoriametrics"
+        },
+        "query": {
+         "query": "label_values(cilium_endpoint, node)",
+         "qryType": 1,
+         "refId": "var-node"
+        },
+        "definition": "label_values(cilium_endpoint, node)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "regex": "",
+        "current": {
+         "selected": true,
+         "text": "All",
+         "value": "$__all"
+        },
+        "allValue": ".*"
+       }
+      ]
+     },
+     "annotations": {
+      "list": []
+     },
+     "links": [],
+     "panels": [
+      {
+       "type": "row",
+       "title": "Сводка",
+       "collapsed": false,
+       "id": 1,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+       },
+       "panels": []
+      },
+      {
+       "type": "stat",
+       "title": "Агенты Cilium",
+       "description": "Сколько агентов Cilium отвечает на сбор метрик. Должно быть 3 (m, n3, nas). Меньше — на ноде нет сети подов или политик.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(up{job=\"cilium-agent\"})",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#d03b3b",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 2
+           },
+           {
+            "color": "#0ca30c",
+            "value": 3
+           }
+          ]
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 2,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Envoy (шлюз)",
+       "description": "Сколько экземпляров cilium-envoy отвечает. Должно быть 3. Envoy обслуживает Gateway API — без него не открываются веб-панели и GitLab снаружи.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(up{job=\"cilium-envoy\"})",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#d03b3b",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 2
+           },
+           {
+            "color": "#0ca30c",
+            "value": 3
+           }
+          ]
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 3,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Operator",
+       "description": "Cilium operator: IPAM, сборка мусора identity, LoadBalancer IPAM. Если DOWN — существующая сеть работает, но новые Service/identity обрабатываться не будут.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max(up{job=\"cilium-operator\"})",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [
+          {
+           "type": "value",
+           "options": {
+            "0": {
+             "text": "DOWN",
+             "color": "#d03b3b",
+             "index": 0
+            },
+            "1": {
+             "text": "UP",
+             "color": "#0ca30c",
+             "index": 1
+            }
+           }
+          }
+         ],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#d03b3b",
+            "value": null
+           },
+           {
+            "color": "#0ca30c",
+            "value": 1
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 4,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Endpoints не ready",
+       "description": "Endpoints (поды) в состояниях не-ready: ждут identity, пересборки или отключаются. Единицы на секунды — норма при смене подов, устойчивое число > 0 — проблема. Состояние restoring не считается: метрика залипает в 1 на каждой ноде.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(cilium_endpoint_state{node=~\"$node\",endpoint_state=~\"waiting-for-identity|waiting-to-regenerate|regenerating|disconnecting|invalid\"})",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#0ca30c",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 1
+           },
+           {
+            "color": "#d03b3b",
+            "value": 5
+           }
+          ]
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 5,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Дропы пакетов",
+       "description": "Сколько пакетов в секунду Cilium отбрасывает (все причины). Норма в этом кластере — 0,2…1,5/с (в основном ICMPv6 и Policy denied). Устойчиво выше 5/с — разбираться по причинам ниже.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(cilium_drop_count_total{node=~\"$node\"}[$__rate_interval]))",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "pps",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#0ca30c",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 2
+           },
+           {
+            "color": "#d03b3b",
+            "value": 5
+           }
+          ]
+         },
+         "decimals": 2
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 6,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "BPF-карты, максимум",
+       "description": "Самая заполненная BPF-карта на любой ноде (conntrack, NAT, ipcache…). Норма < 10 %. Выше 90 % — новые соединения начнут отбрасываться.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max(cilium_bpf_map_pressure{node=~\"$node\"})",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#0ca30c",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 0.7
+           },
+           {
+            "color": "#d03b3b",
+            "value": 0.9
+           }
+          ]
+         },
+         "decimals": 1
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 7,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 1
+       }
+      },
+      {
+       "type": "row",
+       "title": "Endpoints, identity и политики",
+       "collapsed": false,
+       "id": 8,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 5
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "Endpoints ready по нодам",
+       "description": "Готовые endpoints (поды с сетью) на каждой ноде. Резкое падение — перезапуск агента или ноды.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum by (node)(cilium_endpoint_state{node=~\"$node\",endpoint_state=\"ready\"})",
+         "legendFormat": "{{node}}",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "min",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 9,
+       "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 6
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Identity по нодам",
+       "description": "Security-identity, известные агенту (reserved + cluster_local). Растёт с числом уникальных наборов меток подов; скачки вверх — массовые пересоздания.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum by (node)(cilium_identity{node=~\"$node\"})",
+         "legendFormat": "{{node}}",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 10,
+       "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 6
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Импорт политик: успех и ошибки",
+       "description": "Применение и удаление сетевых политик (CiliumNetworkPolicy и др.) на агентах. Любая ошибка (красная линия) — политика не загрузилась, трафик может идти не так, как задумано.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(cilium_policy_change_total{node=~\"$node\",outcome=\"success\"}[$__rate_interval]))",
+         "legendFormat": "успешно",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(cilium_policy_change_total{node=~\"$node\",outcome=\"fail\"}[$__rate_interval]))",
+         "legendFormat": "ошибки",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#d03b3b"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 11,
+       "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 6
+       }
+      },
+      {
+       "type": "row",
+       "title": "Трафик и дропы",
+       "collapsed": false,
+       "id": 12,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 13
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "Форвард пакетов",
+       "description": "Пакетов в секунду, пропущенных датапутем Cilium, по нодам.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum by (node)(rate(cilium_forward_count_total{node=~\"$node\"}[$__rate_interval]))",
+         "legendFormat": "{{node}}",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "pps",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 13,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 14
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Дропы по причинам",
+       "description": "Отброшенные пакеты по причине. «Policy denied» — сработала сетевая политика (ожидаемо для закрытых портов), «Invalid source ip» и «Unknown L3 target» — шум IPv6/ICMP, «CT: Unknown L4 protocol» и «Invalid packet» — странный трафик. Резкий рост любой причины — повод посмотреть Hubble.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum by (reason)(rate(cilium_drop_count_total{node=~\"$node\"}[$__rate_interval]))",
+         "legendFormat": "{{reason}}",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "pps",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 2,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "normal",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 14,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 14
+       }
+      },
+      {
+       "type": "bargauge",
+       "title": "Дропы за период: топ причин",
+       "description": "Сколько пакетов отброшено за выбранный период, по причине и направлению. Показывает, что именно дропается больше всего.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "topk(8, sum by (reason,direction)(increase(cilium_drop_count_total{node=~\"$node\"}[$__range])))",
+         "legendFormat": "{{reason}} ({{direction}})",
+         "refId": "A",
+         "editorMode": "code",
+         "instant": true,
+         "range": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "min": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "valueMode": "color",
+        "namePlacement": "auto",
+        "showUnfilled": true,
+        "minVizHeight": 16,
+        "minVizWidth": 8,
+        "sizing": "auto",
+        "legend": {
+         "showLegend": false
+        }
+       },
+       "transparent": false,
+       "id": 15,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 14
+       }
+      },
+      {
+       "type": "row",
+       "title": "Агент и BPF",
+       "collapsed": false,
+       "id": 16,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 22
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "Латентность API агента, p99",
+       "description": "99-й перцентиль времени обработки запросов к API агента (создание endpoint, статус и т.д.). Норма — единицы миллисекунд; секунды — агент перегружен (m тесный по CPU).",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "histogram_quantile(0.99, sum by (le,node)(rate(cilium_agent_api_process_time_seconds_bucket{node=~\"$node\"}[$__rate_interval])))",
+         "legendFormat": "{{node}}",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 3,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 17,
+       "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 23
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Связность и контроллеры",
+       "description": "Падающие внутренние контроллеры агента — должно быть 0. Недоступные узлы: агент m всегда считает недоступным nas (его LAN-адрес 192.0.2.10 снаружи не виден), поэтому 1 — норма; 2 и больше — реальная проблема.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(cilium_controllers_failing{node=~\"$node\"})",
+         "legendFormat": "падающие контроллеры",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max(cilium_unreachable_nodes{node=~\"$node\"})",
+         "legendFormat": "недоступные узлы (макс. по агентам)",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max(cilium_unreachable_health_endpoints{node=~\"$node\"})",
+         "legendFormat": "недоступные health-endpoints",
+         "refId": "C",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "C"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#1baf7a"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 18,
+       "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 23
+       }
+      },
+      {
+       "type": "bargauge",
+       "title": "BPF-карты: топ заполненности",
+       "description": "Заполненность самых загруженных BPF-карт (доля от ёмкости). Норма < 10 %. Выше 70 % — пора расширять лимиты, выше 90 % — алерт, новые соединения будут отбрасываться.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "topk(8, cilium_bpf_map_pressure{node=~\"$node\"})",
+         "legendFormat": "{{node}} / {{map_name}}",
+         "refId": "A",
+         "editorMode": "code",
+         "instant": true,
+         "range": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#0ca30c",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 0.7
+           },
+           {
+            "color": "#d03b3b",
+            "value": 0.9
+           }
+          ]
+         },
+         "decimals": 1,
+         "min": 0,
+         "max": 1
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "valueMode": "color",
+        "namePlacement": "auto",
+        "showUnfilled": true,
+        "minVizHeight": 16,
+        "minVizWidth": 8,
+        "sizing": "auto",
+        "legend": {
+         "showLegend": false
+        }
+       },
+       "transparent": false,
+       "id": 19,
+       "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 23
+       }
+      },
+      {
+       "type": "row",
+       "title": "Hubble",
+       "collapsed": false,
+       "id": 20,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 30
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "Потоки Hubble по нодам",
+       "description": "Сколько сетевых потоков в секунду обрабатывает Hubble на каждой ноде (подмножество событий датапута).",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum by (node)(rate(hubble_flows_processed_total{node=~\"$node\"}[$__rate_interval]))",
+         "legendFormat": "{{node}}",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "ops",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 21,
+       "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 31
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Hubble: дропы по причине и протоколу",
+       "description": "Дропы, увиденные Hubble, с протоколом. В кластере в основном ICMPv6 (POLICY_DENIED, INVALID_SOURCE_IP) — служебный IPv6-трафик; TCP POLICY_DENIED — попытки подключиться к закрытым портам.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum by (reason,protocol)(rate(hubble_drop_total{node=~\"$node\"}[$__rate_interval]))",
+         "legendFormat": "{{reason}} / {{protocol}}",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "ops",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 2,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "normal",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 22,
+       "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 31
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "DNS, HTTP (L7) и потери Hubble",
+       "description": "DNS-пакеты на порт 53 (оценка нагрузки на CoreDNS), HTTP-запросы, которые видит L7-прокси, и события, потерянные кольцевым буфером Hubble. Постоянные ~0,2/с потерь на каждой ноде — буфер Hubble мал для потока; на работу сети это не влияет, только на полноту Hubble UI.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(hubble_port_distribution_total{node=~\"$node\",port=\"53\"}[$__rate_interval]))",
+         "legendFormat": "DNS-пакеты (порт 53)",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(hubble_flows_processed_total{node=~\"$node\",type=\"L7\",subtype=\"HTTP\"}[$__rate_interval]))",
+         "legendFormat": "HTTP L7-потоки",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(hubble_lost_events_total{node=~\"$node\"}[$__rate_interval]))",
+         "legendFormat": "потерянные события Hubble",
+         "refId": "C",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "ops",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 2,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "C"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#1baf7a"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 23,
+       "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 31
+       }
+      }
+     ]
+    }
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: cilium-gateway
+  namespace: kube-system
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  folderUID: f-network
+  resyncPeriod: 30m
+  json: |-
+    {
+     "uid": "cilium-gateway",
+     "title": "Входной шлюз (Gateway)",
+     "description": "Gateway API на Cilium Envoy: запросы, коды ответов, задержки, соединения и TLS. HTTPS = листенер listener-secure, HTTP = listener-insecure (редирект на HTTPS).",
+     "tags": [
+      "network",
+      "cilium",
+      "gateway"
+     ],
+     "timezone": "browser",
+     "schemaVersion": 39,
+     "version": 1,
+     "editable": true,
+     "graphTooltip": 1,
+     "refresh": "1m",
+     "time": {
+      "from": "now-6h",
+      "to": "now"
+     },
+     "timepicker": {
+      "refresh_intervals": [
+       "30s",
+       "1m",
+       "5m",
+       "15m",
+       "1h"
+      ]
+     },
+     "templating": {
+      "list": [
+       {
+        "name": "backend",
+        "label": "Бэкенд",
+        "type": "query",
+        "datasource": {
+         "type": "prometheus",
+         "uid": "victoriametrics"
+        },
+        "query": {
+         "query": "label_values(envoy_cluster_upstream_rq_total{envoy_cluster_name=~\"gateway/cilium-gateway-public/.*\"}, envoy_cluster_name)",
+         "qryType": 1,
+         "refId": "var-backend"
+        },
+        "definition": "label_values(envoy_cluster_upstream_rq_total{envoy_cluster_name=~\"gateway/cilium-gateway-public/.*\"}, envoy_cluster_name)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "regex": "/gateway\\/cilium-gateway-public\\/(.*)/",
+        "current": {
+         "selected": true,
+         "text": "All",
+         "value": "$__all"
+        },
+        "allValue": ".*"
+       }
+      ]
+     },
+     "annotations": {
+      "list": []
+     },
+     "links": [],
+     "panels": [
+      {
+       "type": "row",
+       "title": "Сводка",
+       "collapsed": false,
+       "id": 1,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+       },
+       "panels": []
+      },
+      {
+       "type": "stat",
+       "title": "Запросов/с",
+       "description": "Всего запросов в секунду на листенеры шлюза (HTTPS + HTTP) по всем нодам.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(envoy_http_downstream_rq_total{envoy_http_conn_manager_prefix=~\"listener-.*\"}[$__rate_interval]))",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "reqps",
+         "mappings": [],
+         "color": {
+          "mode": "fixed",
+          "fixedColor": "#2a78d6"
+         },
+         "decimals": 2
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 2,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Ошибки 5xx",
+       "description": "Доля ответов 5xx от всех ответов шлюза. Норма ~0 %. Выше 5 % — бэкенд (или сам Envoy) не справляется.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(envoy_http_downstream_rq_xx{envoy_http_conn_manager_prefix=~\"listener-.*\",envoy_response_code_class=\"5\"}[$__rate_interval])) / sum(rate(envoy_http_downstream_rq_xx{envoy_http_conn_manager_prefix=~\"listener-.*\"}[$__rate_interval]))",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#0ca30c",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 0.01
+           },
+           {
+            "color": "#d03b3b",
+            "value": 0.05
+           }
+          ]
+         },
+         "decimals": 2
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 3,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Клиентские 4xx",
+       "description": "Доля ответов 4xx (401/403/404 …). Обычно несколько процентов — боты и неавторизованные заходы на панели за SSO. Резкий рост — сканирование или сломанная авторизация.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(envoy_http_downstream_rq_xx{envoy_http_conn_manager_prefix=~\"listener-.*\",envoy_response_code_class=\"4\"}[$__rate_interval])) / sum(rate(envoy_http_downstream_rq_xx{envoy_http_conn_manager_prefix=~\"listener-.*\"}[$__rate_interval]))",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#0ca30c",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 0.15
+           },
+           {
+            "color": "#d03b3b",
+            "value": 0.4
+           }
+          ]
+         },
+         "decimals": 1
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 4,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Задержка HTTPS, p95",
+       "description": "95-й перцентиль полного времени запроса на HTTPS-листенере (от первого байта до ответа). Норма — десятки мс; секунды — тормозит бэкенд.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "histogram_quantile(0.95, sum by (le)(rate(envoy_http_downstream_rq_time_bucket{envoy_http_conn_manager_prefix=\"listener-secure\"}[$__rate_interval])))",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "ms",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#0ca30c",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 500
+           },
+           {
+            "color": "#d03b3b",
+            "value": 2000
+           }
+          ]
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 5,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Активные соединения",
+       "description": "Открытые клиентские соединения к шлюзу (HTTPS + HTTP), все ноды.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(envoy_http_downstream_cx_active{envoy_http_conn_manager_prefix=~\"listener-.*\"})",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [],
+         "color": {
+          "mode": "fixed",
+          "fixedColor": "#2a78d6"
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 6,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Сертификат в Envoy, дней",
+       "description": "Сколько дней до истечения самого скорого TLS-сертификата, который Envoy реально отдаёт клиентам (секреты cilium-secrets). cert-manager обновляет за 30 дней; если здесь < 14 — обновлённый сертификат не дошёл до шлюза.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "min(envoy_server_days_until_first_cert_expiring)",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "d",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#d03b3b",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 7
+           },
+           {
+            "color": "#0ca30c",
+            "value": 14
+           }
+          ]
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 7,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 1
+       }
+      },
+      {
+       "type": "row",
+       "title": "Трафик",
+       "collapsed": false,
+       "id": 8,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 5
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "Запросы: HTTPS и HTTP",
+       "description": "Запросы в секунду на защищённый и открытый листенеры. HTTP почти целиком отвечает редиректом 301 на HTTPS.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(envoy_http_downstream_rq_total{envoy_http_conn_manager_prefix=\"listener-secure\"}[$__rate_interval]))",
+         "legendFormat": "HTTPS",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(envoy_http_downstream_rq_total{envoy_http_conn_manager_prefix=\"listener-insecure\"}[$__rate_interval]))",
+         "legendFormat": "HTTP (редирект)",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "reqps",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 2,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "mean",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 9,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 6
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Коды ответов",
+       "description": "Ответы шлюза по классам кодов. 2xx — успех, 3xx — редиректы (HTTP→HTTPS, SSO), 4xx — ошибки клиента, 5xx — ошибки сервера (красный; должно быть почти пусто).",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum by (envoy_response_code_class)(rate(envoy_http_downstream_rq_xx{envoy_http_conn_manager_prefix=~\"listener-.*\"}[$__rate_interval]))",
+         "legendFormat": "{{envoy_response_code_class}}xx",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "reqps",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 2,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "normal",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "2xx"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#0ca30c"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "3xx"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#8b8a85"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "4xx"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#fab219"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "5xx"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#d03b3b"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "mean",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 10,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 6
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Запросы по бэкендам",
+       "description": "Запросы в секунду к каждому бэкенду Gateway (namespace_сервис_порт). GitLab (…gitlab_80) обычно самый нагруженный, панели за oauth2-proxy — по несколько запросов в минуту.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum by (backend)(label_replace(rate(envoy_cluster_upstream_rq_total{envoy_cluster_name=~\"gateway/cilium-gateway-public/$backend\"}[$__rate_interval]), \"backend\", \"$1\", \"envoy_cluster_name\", \".*/(.*)\"))",
+         "legendFormat": "{{backend}}",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "reqps",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 2,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "normal",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "mean",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 11,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 6
+       }
+      },
+      {
+       "type": "row",
+       "title": "Ошибки и задержки",
+       "collapsed": false,
+       "id": 12,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 14
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "5xx по бэкендам",
+       "description": "Ответы 5xx от бэкендов в секунду. Пики — перезапуск или перегрузка бэкенда (например, Stalwart/GitLab при обновлении ноды). Устойчивая линия — бэкенд болен.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum by (backend)(label_replace(sum by (envoy_cluster_name)(rate(envoy_cluster_upstream_rq_xx{envoy_cluster_name=~\"gateway/cilium-gateway-public/$backend\",envoy_response_code_class=\"5\"}[$__rate_interval])), \"backend\", \"$1\", \"envoy_cluster_name\", \".*/(.*)\"))",
+         "legendFormat": "{{backend}}",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "reqps",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 3,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "normal",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "max",
+          "lastNotNull"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 13,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 15
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Задержка HTTPS: p50 / p95 / p99",
+       "description": "Полное время обработки запроса на HTTPS-листенере. Хвост p99 раздувают долгие запросы (загрузки файлов, WebSocket) — смотреть на p50/p95.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "histogram_quantile(0.50, sum by (le)(rate(envoy_http_downstream_rq_time_bucket{envoy_http_conn_manager_prefix=\"listener-secure\"}[$__rate_interval])))",
+         "legendFormat": "p50",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "histogram_quantile(0.95, sum by (le)(rate(envoy_http_downstream_rq_time_bucket{envoy_http_conn_manager_prefix=\"listener-secure\"}[$__rate_interval])))",
+         "legendFormat": "p95",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "histogram_quantile(0.99, sum by (le)(rate(envoy_http_downstream_rq_time_bucket{envoy_http_conn_manager_prefix=\"listener-secure\"}[$__rate_interval])))",
+         "legendFormat": "p99",
+         "refId": "C",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "ms",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "C"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#1baf7a"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 14,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 15
+       }
+      },
+      {
+       "type": "bargauge",
+       "title": "Задержка по бэкендам, p95",
+       "description": "95-й перцентиль времени ответа каждого бэкенда за выбранный период. Бэкенды с SSO-прокси и GitLab медленнее (десятки–сотни мс); секунды — повод смотреть сам сервис.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "histogram_quantile(0.95, sum by (le,backend)(label_replace(rate(envoy_cluster_upstream_rq_time_bucket{envoy_cluster_name=~\"gateway/cilium-gateway-public/$backend\"}[$__range]), \"backend\", \"$1\", \"envoy_cluster_name\", \".*/(.*)\")))",
+         "legendFormat": "{{backend}}",
+         "refId": "A",
+         "editorMode": "code",
+         "instant": true,
+         "range": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "ms",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#0ca30c",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 500
+           },
+           {
+            "color": "#d03b3b",
+            "value": 2000
+           }
+          ]
+         },
+         "decimals": 0,
+         "min": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "valueMode": "color",
+        "namePlacement": "auto",
+        "showUnfilled": true,
+        "minVizHeight": 16,
+        "minVizWidth": 8,
+        "sizing": "auto",
+        "legend": {
+         "showLegend": false
+        }
+       },
+       "transparent": false,
+       "id": 15,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 15
+       }
+      },
+      {
+       "type": "row",
+       "title": "Соединения и TLS",
+       "collapsed": false,
+       "id": 16,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 23
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "Активные соединения по нодам",
+       "description": "Клиентские соединения к Envoy на каждой ноде. Gateway принимает трафик на нодах, куда смотрит DNS (в основном n3 и m).",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum by (node)(envoy_http_downstream_cx_active{envoy_http_conn_manager_prefix=~\"listener-.*\"})",
+         "legendFormat": "{{node}}",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 17,
+       "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 24
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Новые соединения и TLS",
+       "description": "Скорость новых соединений и TLS-рукопожатий; ошибки TLS — клиенты, оборвавшие рукопожатие (сканеры, старые клиенты). Всплески ошибок вместе с ростом 5xx — проблема сертификата.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(envoy_http_downstream_cx_total{envoy_http_conn_manager_prefix=\"listener-secure\"}[$__rate_interval]))",
+         "legendFormat": "новые HTTPS-соединения",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(envoy_listener_ssl_handshake[$__rate_interval]))",
+         "legendFormat": "TLS-рукопожатия",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(envoy_listener_ssl_connection_error[$__rate_interval]))",
+         "legendFormat": "ошибки TLS",
+         "refId": "C",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "ops",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 2,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "C"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#1baf7a"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 18,
+       "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 24
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Проблемы до бэкендов",
+       "description": "События, которых в норме нет: Envoy не смог соединиться с бэкендом, запрос ушёл в таймаут, или хост не сопоставлен ни с одним маршрутом (опечатка в DNS/HTTPRoute). Ноль — хорошо.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(envoy_cluster_upstream_cx_connect_fail{envoy_cluster_name=~\"gateway/cilium-gateway-public/$backend\"}[$__rate_interval]))",
+         "legendFormat": "ошибки подключения",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(envoy_cluster_upstream_rq_timeout{envoy_cluster_name=~\"gateway/cilium-gateway-public/$backend\"}[$__rate_interval]))",
+         "legendFormat": "таймауты",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(envoy_http_no_route[$__rate_interval]))",
+         "legendFormat": "нет маршрута",
+         "refId": "C",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "ops",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 3,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "C"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#1baf7a"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 19,
+       "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 24
+       }
+      },
+      {
+       "type": "row",
+       "title": "Бэкенды",
+       "collapsed": false,
+       "id": 20,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 31
+       },
+       "panels": []
+      },
+      {
+       "type": "table",
+       "title": "Бэкенды шлюза",
+       "description": "Сводка по бэкендам Gateway: запросы, ошибки 5xx и 4xx в секунду, задержка p95. Пустые ячейки — за период не было запросов.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum by (backend)(label_replace(rate(envoy_cluster_upstream_rq_total{envoy_cluster_name=~\"gateway/cilium-gateway-public/$backend\"}[$__rate_interval]), \"backend\", \"$1\", \"envoy_cluster_name\", \".*/(.*)\"))",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "instant": true,
+         "range": false,
+         "format": "table"
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum by (backend)(label_replace(rate(envoy_cluster_upstream_rq_xx{envoy_cluster_name=~\"gateway/cilium-gateway-public/$backend\",envoy_response_code_class=\"5\"}[$__rate_interval]), \"backend\", \"$1\", \"envoy_cluster_name\", \".*/(.*)\"))",
+         "legendFormat": "",
+         "refId": "B",
+         "editorMode": "code",
+         "instant": true,
+         "range": false,
+         "format": "table"
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum by (backend)(label_replace(rate(envoy_cluster_upstream_rq_xx{envoy_cluster_name=~\"gateway/cilium-gateway-public/$backend\",envoy_response_code_class=\"4\"}[$__rate_interval]), \"backend\", \"$1\", \"envoy_cluster_name\", \".*/(.*)\"))",
+         "legendFormat": "",
+         "refId": "C",
+         "editorMode": "code",
+         "instant": true,
+         "range": false,
+         "format": "table"
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "histogram_quantile(0.95, sum by (le,backend)(label_replace(rate(envoy_cluster_upstream_rq_time_bucket{envoy_cluster_name=~\"gateway/cilium-gateway-public/$backend\"}[$__rate_interval]), \"backend\", \"$1\", \"envoy_cluster_name\", \".*/(.*)\")))",
+         "legendFormat": "",
+         "refId": "D",
+         "editorMode": "code",
+         "instant": true,
+         "range": false,
+         "format": "table"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "custom": {
+          "align": "auto",
+          "cellOptions": {
+           "type": "auto"
+          },
+          "inspect": false
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Запросов/с"
+          },
+          "properties": [
+           {
+            "id": "unit",
+            "value": "reqps"
+           },
+           {
+            "id": "decimals",
+            "value": 3
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "5xx/с"
+          },
+          "properties": [
+           {
+            "id": "unit",
+            "value": "reqps"
+           },
+           {
+            "id": "decimals",
+            "value": 3
+           },
+           {
+            "id": "custom.cellOptions",
+            "value": {
+             "type": "color-text"
+            }
+           },
+           {
+            "id": "thresholds",
+            "value": {
+             "mode": "absolute",
+             "steps": [
+              {
+               "color": "#0ca30c",
+               "value": null
+              },
+              {
+               "color": "#fab219",
+               "value": 0.001
+              },
+              {
+               "color": "#d03b3b",
+               "value": 0.1
+              }
+             ]
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "4xx/с"
+          },
+          "properties": [
+           {
+            "id": "unit",
+            "value": "reqps"
+           },
+           {
+            "id": "decimals",
+            "value": 3
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "p95, мс"
+          },
+          "properties": [
+           {
+            "id": "unit",
+            "value": "ms"
+           },
+           {
+            "id": "decimals",
+            "value": 0
+           },
+           {
+            "id": "custom.cellOptions",
+            "value": {
+             "type": "color-text"
+            }
+           },
+           {
+            "id": "thresholds",
+            "value": {
+             "mode": "absolute",
+             "steps": [
+              {
+               "color": "#0ca30c",
+               "value": null
+              },
+              {
+               "color": "#fab219",
+               "value": 500
+              },
+              {
+               "color": "#d03b3b",
+               "value": 2000
+              }
+             ]
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+         "show": false
+        },
+        "sortBy": [
+         {
+          "displayName": "Запросов/с",
+          "desc": true
+         }
+        ]
+       },
+       "transparent": false,
+       "transformations": [
+        {
+         "id": "merge",
+         "options": {}
+        },
+        {
+         "id": "organize",
+         "options": {
+          "excludeByName": {
+           "Time": true,
+           "__name__": true
+          },
+          "indexByName": {},
+          "renameByName": {
+           "backend": "Бэкенд",
+           "Value #A": "Запросов/с",
+           "Value #B": "5xx/с",
+           "Value #C": "4xx/с",
+           "Value #D": "p95, мс"
+          }
+         }
+        }
+       ],
+       "id": 21,
+       "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 32
+       }
+      }
+     ]
+    }

@@ -1,0 +1,83 @@
+# Grafana (оператор: operators/grafana). ШАБЛОН: рендер lib/common.sh (cluster.env).
+# БД — Postgres grafana-db (postgres.yaml). Вход — нативный OIDC GitLab: пускаем членов группы ${SSO_GITLAB_GROUP}, всем даём Admin. Тот же OAuth-приложение GitLab, что у oauth2-proxy:
+# секрет oauth2-proxy копирует lib/sso.sh (sso_secret); в приложении GitLab должен быть redirect URI https://${GRAFANA_FQDN}/login/gitlab (добавляет владелец).
+# Форму логина оставляем: если GitLab (n3) недоступен, войти можно администратором из секрета grafana-admin-credentials (kubectl -n monitoring get secret grafana-admin-credentials).
+# Дашборды, источники данных, папки и алерты — манифесты (GrafanaDashboard, GrafanaDatasource, GrafanaFolder, GrafanaAlertRuleGroup, ...) в namespace приложений;
+# Grafana их подхватывает по метке dashboards=grafana (instanceSelector) и allowCrossNamespaceImport: true в самом манифесте.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: Grafana
+metadata:
+  name: grafana
+  namespace: monitoring
+  labels: {dashboards: grafana}
+spec:
+  version: ${GRAFANA_VERSION}
+  config:
+    server:
+      root_url: https://${GRAFANA_FQDN}
+    database:
+      type: postgres
+      host: grafana-db-rw.monitoring.svc:5432
+      name: grafana
+      user: grafana
+      ssl_mode: require
+    security:
+      cookie_secure: "true"
+      disable_gravatar: "true"
+    analytics:
+      reporting_enabled: "false"
+      check_for_updates: "false"
+    users:
+      allow_sign_up: "false"
+    unified_alerting:
+      enabled: "true"
+    metrics:
+      enabled: "true"
+    auth.gitlab:
+      enabled: "true"
+      name: GitLab
+      allow_sign_up: "true"
+      scopes: openid email profile
+      auth_url: https://${GIT_FQDN}/oauth/authorize
+      token_url: https://${GIT_FQDN}/oauth/token
+      api_url: https://${GIT_FQDN}/api/v4
+      allowed_groups: ${SSO_GITLAB_GROUP}
+      role_attribute_path: "'Admin'"
+      use_pkce: "true"
+  deployment:
+    spec:
+      template:
+        spec:
+          nodeSelector: {role: home}
+          tolerations: [{key: home, operator: Exists}]
+          containers:
+          - name: grafana
+            env:
+            - {name: GF_DATABASE_PASSWORD, valueFrom: {secretKeyRef: {name: grafana-db-app, key: password}}}
+            - {name: GF_AUTH_GITLAB_CLIENT_ID, valueFrom: {secretKeyRef: {name: oauth2-proxy, key: client-id}}}
+            - {name: GF_AUTH_GITLAB_CLIENT_SECRET, valueFrom: {secretKeyRef: {name: oauth2-proxy, key: client-secret}}}
+            resources:
+              requests: {cpu: 50m, memory: 192Mi}
+              limits: {memory: 768Mi}
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDatasource
+metadata: {name: victoriametrics, namespace: monitoring}
+spec:
+  instanceSelector: {matchLabels: {dashboards: grafana}}
+  datasource:
+    name: VictoriaMetrics
+    uid: victoriametrics
+    type: prometheus
+    access: proxy
+    url: http://vmsingle-vm.monitoring.svc:8429
+    isDefault: true
+    jsonData: {timeInterval: 30s, httpMethod: POST}
+---
+# Метрики самой Grafana (под помечен оператором app=grafana)
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata: {name: grafana, namespace: monitoring}
+spec:
+  selector: {matchLabels: {app: grafana}}
+  podMetricsEndpoints: [{port: grafana-http, path: /metrics, interval: 30s}]

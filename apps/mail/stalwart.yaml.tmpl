@@ -1,0 +1,89 @@
+# Stalwart 1.x (с 12.11; до этого 0.16): в config.json только подключение к DataStore (PostgreSQL, CNPG `stalwart-db`), всё остальное хранится в БД.
+# БД — `stalwart_v1` (ConfigMap stalwart-config-v1), перенесена из 0.16 мигратором 12.11; старое убрано 10.12.
+# Письма лежат в PostgreSQL (blob/search store по умолчанию = data store); объём ~2.4 GB, том БД 20Gi.
+# Секрет stalwart-admin (НЕ в git) создаёт install.sh (случайный пароль). Версия образа — STALWART_VERSION в cluster.env (шаблон: ./install.sh рендерит).
+# Пока только ClusterIP; наружу (LB 25/465/587/993, маршруты Gateway) — отдельными манифестами.
+# Подключение Stalwart 1.x: тот же сервер PostgreSQL, база stalwart_v1 (формат 1.x).
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: stalwart-config-v1, namespace: mail}
+data:
+  config.json: |
+    {
+      "@type": "PostgreSql",
+      "host": "stalwart-db-rw.mail.svc",
+      "port": 5432,
+      "database": "stalwart_v1",
+      "authUsername": "stalwart",
+      "authSecret": {"@type": "File", "filePath": "/run/secrets/stalwart-db/password"}
+    }
+---
+# Сертификат для SMTP/IMAP/HTTPS самого Stalwart (отдельный от gateway/, чтобы не раздавать секреты между namespace).
+# Stalwart читает tls.crt / tls.key с диска (Certificate -> File, настроено через API).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: {name: stalwart-tls, namespace: mail}
+spec:
+  secretName: stalwart-tls
+  dnsNames: [m.example.com]
+  privateKey: {rotationPolicy: Never}   # ключ не меняется при перевыпуске: удобнее и для DANE/пиннинга
+  issuerRef: {kind: ClusterIssuer, name: letsencrypt-prod}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: stalwart, namespace: mail}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: stalwart}}
+  template:
+    metadata: {labels: {app: stalwart}}
+    spec:
+      nodeSelector: {role: mail}
+      tolerations: [{key: role, operator: Equal, value: mail, effect: NoSchedule}]
+      securityContext: {runAsUser: 2000, runAsGroup: 2000, runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      initContainers:
+      - name: wait-db            # Stalwart при недоступной БД завершается («Startup failed: Connection refused»), а kubelet перезапускает его с растущей паузой до 5 минут:
+        image: ghcr.io/cloudnative-pg/postgresql:18   # после перезагрузки ноды почта так простаивала лишние ~3 минуты. Образ тот же, что у БД (postgres.yaml), уже на ноде; pg_isready проверяет, что сервер ПРИНИМАЕТ соединения. -U обязателен: под произвольным uid (у Stalwart 2000) без записи в passwd libpq даёт «no attempt» и цикл не кончится; -q не ставим — иначе такую ошибку не видно.
+        command: [sh, -c, "until pg_isready -U postgres -h stalwart-db-rw -p 5432; do echo ждём stalwart-db-rw:5432; sleep 2; done"]
+        securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        resources:
+          requests: {cpu: 5m, memory: 8Mi}
+          limits: {memory: 64Mi}
+      containers:
+      - name: stalwart
+        image: stalwartlabs/stalwart:${STALWART_VERSION}
+        args: ["--config", "/etc/stalwart/config.json"]
+        env:
+        - {name: STALWART_HOSTNAME, value: m.example.com}
+        - {name: STALWART_PUBLIC_URL, value: "https://mail.example.com"}
+        - name: STALWART_RECOVERY_ADMIN
+          valueFrom: {secretKeyRef: {name: stalwart-admin, key: recovery-admin}}
+        ports:
+        - {name: http, containerPort: 8080}
+        securityContext:
+          capabilities: {drop: [ALL], add: [NET_BIND_SERVICE]}   # без allowPrivilegeEscalation:false — на бинарнике file capability
+        volumeMounts:
+        - {name: config, mountPath: /etc/stalwart, readOnly: true}
+        - {name: db-secret, mountPath: /run/secrets/stalwart-db, readOnly: true}
+        - {name: tls, mountPath: /run/secrets/tls, readOnly: true}
+        resources:
+          requests: {cpu: 100m, memory: 256Mi}
+          limits: {memory: 2Gi}     # 1.x: после миграции перестраивается полнотекстовый индекс (извлечение текста из вложений) — 1Gi мог не хватить
+      volumes:
+      - name: config
+        configMap: {name: stalwart-config-v1}
+      - name: db-secret
+        secret:
+          secretName: stalwart-db-app
+          items: [{key: password, path: password}]
+      - name: tls
+        secret: {secretName: stalwart-tls}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: stalwart, namespace: mail}
+spec:
+  selector: {app: stalwart}
+  ports:
+  - {name: http, port: 8080, targetPort: 8080}

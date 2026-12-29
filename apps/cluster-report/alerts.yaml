@@ -1,0 +1,71 @@
+# Алерты недельного отчёта о кластере (папка Grafana f-cluster). СГЕНЕРИРОВАНО apps/cluster-report/dashboards.py — руками не править.
+# Применяет apps/monitoring/dashboards.sh.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaAlertRuleGroup
+metadata:
+  name: cluster-report-alerts
+  namespace: cluster-report
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  folderUID: f-cluster
+  interval: 1m
+  name: cluster-report-alerts
+  rules:
+  - uid: cluster-report-stale
+    title: Недельный отчёт о кластере не приходит
+    condition: C
+    for: 30m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'Недельный отчёт о кластере: нет успешного запуска больше 8 суток'
+      description: 'CronJob cluster-report (понедельник 09:00 UTC) не завершался успешно. Проверить: kubectl -n cluster-report get cronjob,job,pod; kubectl -n cluster-report describe pod <под> (не тянется образ с registry.example.com? нет Secret claude-oauth — токен `claude setup-token` мог истечь? нода nas недоступна? CronJob приостановлен?); логи: kubectl -n cluster-report logs job/<имя>. Пробный запуск: kubectl -n cluster-report create job report-test --from=cronjob/cluster-report.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource:
+          type: prometheus
+          uid: victoriametrics
+        expr: ((time() - max(kube_cronjob_status_last_successful_time{exported_namespace="cluster-report",cronjob="cluster-report"}) > 691200) or ((time() - max(kube_cronjob_created{exported_namespace="cluster-report",cronjob="cluster-report"}) > 777600) unless on() max(kube_cronjob_status_last_successful_time{exported_namespace="cluster-report",cronjob="cluster-report"}))) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  resyncPeriod: 30m

@@ -1,0 +1,2088 @@
+# Дашборд и алерты Syncthing (папка Grafana f-home). СГЕНЕРИРОВАНО apps/syncthing/dashboards.py — руками не править.
+# Применяет apps/monitoring/dashboards.sh. Метрики: /metrics Syncthing (job syncthing/syncthing) и kube-state-metrics для лимита памяти.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: sync-overview
+  namespace: syncthing
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  folderUID: f-home
+  resyncPeriod: 30m
+  json: |-
+    {
+     "uid": "sync-overview",
+     "title": "Syncthing",
+     "description": "Syncthing на nas: папки, устройства, трафик, очередь синхронизации и ресурсы.",
+     "tags": [
+      "home",
+      "syncthing"
+     ],
+     "timezone": "browser",
+     "schemaVersion": 39,
+     "version": 1,
+     "editable": true,
+     "graphTooltip": 1,
+     "refresh": "1m",
+     "time": {
+      "from": "now-6h",
+      "to": "now"
+     },
+     "timepicker": {
+      "refresh_intervals": [
+       "30s",
+       "1m",
+       "5m",
+       "15m",
+       "1h"
+      ]
+     },
+     "templating": {
+      "list": [
+       {
+        "name": "folder",
+        "label": "Папка",
+        "type": "query",
+        "datasource": {
+         "type": "prometheus",
+         "uid": "victoriametrics"
+        },
+        "query": {
+         "query": "label_values(syncthing_config_folder_info, label)",
+         "qryType": 1,
+         "refId": "var-folder"
+        },
+        "definition": "label_values(syncthing_config_folder_info, label)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "regex": "",
+        "current": {
+         "selected": true,
+         "text": "All",
+         "value": "$__all"
+        },
+        "allValue": ".*"
+       },
+       {
+        "name": "device",
+        "label": "Устройство",
+        "type": "query",
+        "datasource": {
+         "type": "prometheus",
+         "uid": "victoriametrics"
+        },
+        "query": {
+         "query": "label_values(syncthing_config_device_info, name)",
+         "qryType": 1,
+         "refId": "var-device"
+        },
+        "definition": "label_values(syncthing_config_device_info, name)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "regex": "",
+        "current": {
+         "selected": true,
+         "text": "All",
+         "value": "$__all"
+        },
+        "allValue": ".*"
+       }
+      ]
+     },
+     "annotations": {
+      "list": []
+     },
+     "links": [],
+     "panels": [
+      {
+       "type": "row",
+       "title": "Сводка",
+       "collapsed": false,
+       "id": 1,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+       },
+       "panels": []
+      },
+      {
+       "type": "stat",
+       "title": "Syncthing",
+       "description": "Отдаёт ли Syncthing метрики. DOWN — под лежит или /metrics недоступен.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "up{job=\"syncthing/syncthing\"}",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [
+          {
+           "type": "value",
+           "options": {
+            "0": {
+             "text": "DOWN",
+             "color": "#d03b3b",
+             "index": 0
+            },
+            "1": {
+             "text": "UP",
+             "color": "#0ca30c",
+             "index": 1
+            }
+           }
+          }
+         ],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#d03b3b",
+            "value": null
+           },
+           {
+            "color": "#0ca30c",
+            "value": 1
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 2,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Устройств онлайн",
+       "description": "Сколько устройств сейчас подключено к nas. Телефоны и ноутбуки уходят и приходят — сам по себе спад не проблема; постоянные устройства должны быть на связи.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "count(syncthing_connections_active > 0) or vector(0)",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [],
+         "color": {
+          "mode": "fixed",
+          "fixedColor": "#2a78d6"
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 3,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Данных в папках",
+       "description": "Общий объём файлов во всех синхронизируемых папках (глобальное состояние кластера Syncthing).",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(syncthing_model_folder_summary{job=\"syncthing/syncthing\",scope=\"global\",type=\"bytes\"})",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "mappings": [],
+         "color": {
+          "mode": "fixed",
+          "fixedColor": "#2a78d6"
+         },
+         "decimals": 1
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 4,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Осталось докачать",
+       "description": "Сколько байт nas ещё должен получить от других устройств. 0 — всё синхронно. Небольшое значение — штатная синхронизация; большое и не убывающее — смотреть на связь устройств и ошибки папок.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(syncthing_model_folder_summary{job=\"syncthing/syncthing\",scope=\"need\",type=\"bytes\"})",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#0ca30c",
+            "value": null
+           },
+           {
+            "color": "#2a78d6",
+            "value": 1
+           },
+           {
+            "color": "#fab219",
+            "value": 10737418240
+           },
+           {
+            "color": "#ec835a",
+            "value": 214748364800
+           }
+          ]
+         },
+         "decimals": 1
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 5,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Ошибки папок",
+       "description": "ПРОБЛЕМА — хотя бы одна папка в состоянии «ошибка» (нет доступа к каталогу, нет места, сломана метка .stfolder).",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "(count(syncthing_model_folder_state{job=\"syncthing/syncthing\"} >= 8) > bool 0) or vector(0)",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [
+          {
+           "type": "value",
+           "options": {
+            "0": {
+             "text": "OK",
+             "color": "#0ca30c",
+             "index": 0
+            },
+            "1": {
+             "text": "ПРОБЛЕМА",
+             "color": "#d03b3b",
+             "index": 1
+            }
+           }
+          }
+         ],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#0ca30c",
+            "value": null
+           },
+           {
+            "color": "#d03b3b",
+            "value": 1
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 6,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Конфликтов за 24 ч",
+       "description": "Новые конфликтные копии файлов (*.sync-conflict-*) за сутки: один и тот же файл правили на двух устройствах одновременно. Накопительный счётчик по папке example большой — это история, смотреть нужно на прирост.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(syncthing_model_folder_conflicts_total{job=\"syncthing/syncthing\"}[1d]))",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#0ca30c",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 1
+           }
+          ]
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 7,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 1
+       }
+      },
+      {
+       "type": "row",
+       "title": "Состояние",
+       "collapsed": false,
+       "id": 8,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 5
+       },
+       "panels": []
+      },
+      {
+       "type": "state-timeline",
+       "title": "Папки",
+       "description": "Что делает каждая папка: простаивает (зелёный), сканирует/синхронизирует (синий), ждёт очереди (жёлтый), ОШИБКА (красный). Долгая «ошибка» — разбираться в логах пода.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "syncthing_model_folder_state * on(folder) group_left(label) syncthing_config_folder_info{label=~\"$folder\"}",
+         "legendFormat": "{{label}}",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [
+          {
+           "type": "value",
+           "options": {
+            "0": {
+             "text": "простаивает",
+             "color": "#0ca30c",
+             "index": 0
+            },
+            "1": {
+             "text": "сканирует",
+             "color": "#2a78d6",
+             "index": 1
+            },
+            "2": {
+             "text": "ждёт скана",
+             "color": "#fab219",
+             "index": 2
+            },
+            "3": {
+             "text": "ждёт синхронизации",
+             "color": "#fab219",
+             "index": 3
+            },
+            "4": {
+             "text": "готовится",
+             "color": "#2a78d6",
+             "index": 4
+            },
+            "5": {
+             "text": "синхронизирует",
+             "color": "#2a78d6",
+             "index": 5
+            },
+            "6": {
+             "text": "очищает",
+             "color": "#2a78d6",
+             "index": 6
+            },
+            "7": {
+             "text": "ждёт очистки",
+             "color": "#fab219",
+             "index": 7
+            },
+            "8": {
+             "text": "ОШИБКА",
+             "color": "#d03b3b",
+             "index": 8
+            }
+           }
+          }
+         ],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#d03b3b",
+            "value": null
+           },
+           {
+            "color": "#0ca30c",
+            "value": 1
+           }
+          ]
+         },
+         "custom": {
+          "fillOpacity": 85,
+          "lineWidth": 0,
+          "insertNulls": false,
+          "spanNulls": false
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "mergeValues": true,
+        "showValue": "never",
+        "alignValue": "center",
+        "rowHeight": 0.85,
+        "legend": {
+         "showLegend": false,
+         "displayMode": "list",
+         "placement": "bottom"
+        },
+        "tooltip": {
+         "mode": "single",
+         "sort": "none"
+        }
+       },
+       "transparent": false,
+       "id": 9,
+       "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 6
+       }
+      },
+      {
+       "type": "state-timeline",
+       "title": "Устройства",
+       "description": "Подключено ли устройство к nas. Серое «офлайн» — штатно для телефонов и ноутбуков; постоянные устройства офлайн больше нескольких часов — повод проверить. Сам nas в списке не показан.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "(syncthing_connections_active > bool 0) * on(device) group_left(name) syncthing_config_device_info{name=~\"$device\"}",
+         "legendFormat": "{{name}}",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [
+          {
+           "type": "value",
+           "options": {
+            "0": {
+             "text": "офлайн",
+             "color": "#8b8a85",
+             "index": 0
+            },
+            "1": {
+             "text": "онлайн",
+             "color": "#0ca30c",
+             "index": 1
+            }
+           }
+          }
+         ],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#d03b3b",
+            "value": null
+           },
+           {
+            "color": "#0ca30c",
+            "value": 1
+           }
+          ]
+         },
+         "custom": {
+          "fillOpacity": 85,
+          "lineWidth": 0,
+          "insertNulls": false,
+          "spanNulls": false
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "mergeValues": true,
+        "showValue": "never",
+        "alignValue": "center",
+        "rowHeight": 0.85,
+        "legend": {
+         "showLegend": false,
+         "displayMode": "list",
+         "placement": "bottom"
+        },
+        "tooltip": {
+         "mode": "single",
+         "sort": "none"
+        }
+       },
+       "transparent": false,
+       "id": 10,
+       "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 6
+       }
+      },
+      {
+       "type": "row",
+       "title": "Трафик",
+       "collapsed": false,
+       "id": 11,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 14
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "Скорость обмена",
+       "description": "Суммарный трафик протокола Syncthing с выбранными устройствами: приём — nas получает, отдача — nas раздаёт. Без служебного трафика GUI и других сервисов.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(syncthing_protocol_recv_bytes_total{job=\"syncthing/syncthing\"}[$__rate_interval]) * on(device) group_left(name) syncthing_config_device_info{name=~\"$device\"})",
+         "legendFormat": "приём",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(syncthing_protocol_sent_bytes_total{job=\"syncthing/syncthing\"}[$__rate_interval]) * on(device) group_left(name) syncthing_config_device_info{name=~\"$device\"})",
+         "legendFormat": "отдача",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "Bps",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 1,
+         "min": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 12,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 15
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Приём по устройствам",
+       "description": "Кто присылает данные на nas (средняя и максимальная скорость за период).",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "rate(syncthing_protocol_recv_bytes_total{job=\"syncthing/syncthing\"}[$__rate_interval]) * on(device) group_left(name) syncthing_config_device_info{name=~\"$device\"}",
+         "legendFormat": "{{name}}",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "Bps",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 1,
+         "min": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "mean",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 13,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 15
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Отдача по устройствам",
+       "description": "Кому nas отдаёт данные (средняя и максимальная скорость за период).",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "rate(syncthing_protocol_sent_bytes_total{job=\"syncthing/syncthing\"}[$__rate_interval]) * on(device) group_left(name) syncthing_config_device_info{name=~\"$device\"}",
+         "legendFormat": "{{name}}",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "Bps",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 1,
+         "min": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "mean",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 14,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 15
+       }
+      },
+      {
+       "type": "row",
+       "title": "Синхронизация",
+       "collapsed": false,
+       "id": 15,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 23
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "Осталось докачать по папкам",
+       "description": "Очередь на получение по папкам. Ступенька вверх — на другом устройстве появились файлы, спад — nas их докачивает. Плоская ненулевая линия много часов — синхронизация застряла (алерт sync-stuck).",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum by(label)(syncthing_model_folder_summary{job=\"syncthing/syncthing\",scope=\"need\",type=\"bytes\"} * on(folder) group_left(label) syncthing_config_folder_info{label=~\"$folder\"})",
+         "legendFormat": "{{label}}",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 1,
+         "min": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 16,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 24
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Скорость хеширования",
+       "description": "Скорость, с которой Syncthing читает и хеширует файлы при сканировании и приёме. Высокая и долгая — нагрузка на диск tank.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum by(label)(rate(syncthing_scanner_hashed_bytes_total{job=\"syncthing/syncthing\"}[$__rate_interval]) * on(folder) group_left(label) syncthing_config_folder_info{label=~\"$folder\"})",
+         "legendFormat": "{{label}}",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "Bps",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 1,
+         "min": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "mean",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 17,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 24
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Подключения и отключения",
+       "description": "События подключения/отключения устройств. Частые обрывы подряд — нестабильная сеть у клиента или NAT.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(syncthing_events_total{job=\"syncthing/syncthing\",event=\"DeviceConnected\",state=\"created\"}[$__rate_interval]))",
+         "legendFormat": "подключений",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(syncthing_events_total{job=\"syncthing/syncthing\",event=\"DeviceDisconnected\",state=\"created\"}[$__rate_interval]))",
+         "legendFormat": "отключений",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "min": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 18,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 24
+       }
+      },
+      {
+       "type": "row",
+       "title": "Ресурсы",
+       "collapsed": false,
+       "id": 19,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 32
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "CPU Syncthing",
+       "description": "Использование процессором процесса Syncthing в ядрах (1 = одно ядро). Запрос пода — 0,2 ядра; кратковременные пики при сканировании нормальны. cAdvisor для nas не собирается, поэтому метрика самого процесса.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "rate(process_cpu_seconds_total{job=\"syncthing/syncthing\"}[$__rate_interval])",
+         "legendFormat": "CPU (ядер)",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 2,
+         "min": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 20,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 33
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Память Syncthing",
+       "description": "Резидентная память процесса против лимита пода (4 ГиБ). Приближение к лимиту — OOM-рестарт; база большая (260 тыс. файлов), рост при сканировании нормален.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "process_resident_memory_bytes{job=\"syncthing/syncthing\"}",
+         "legendFormat": "RSS процесса",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max(kube_pod_container_resource_limits{exported_namespace=\"syncthing\",exported_container=\"syncthing\",resource=\"memory\"})",
+         "legendFormat": "лимит пода",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 1,
+         "min": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 21,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 33
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Дескрипторы и горутины",
+       "description": "Открытые файловые дескрипторы и горутины Go. Монотонный рост без спада — утечка; лимит дескрипторов огромный (1048576).",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "process_open_fds{job=\"syncthing/syncthing\"}",
+         "legendFormat": "открытых файлов",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "go_goroutines{job=\"syncthing/syncthing\"}",
+         "legendFormat": "горутин",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "min": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 22,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 33
+       }
+      },
+      {
+       "type": "row",
+       "title": "Папки",
+       "collapsed": false,
+       "id": 23,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 41
+       },
+       "panels": []
+      },
+      {
+       "type": "table",
+       "title": "Состояние папок",
+       "description": "Все папки Syncthing: путь на tank, тип, число файлов и размер, очередь докачки и накопленные конфликты. «Нужно» больше 0 — папка ещё не синхронна. Конфликты — счётчик с запуска, а не за период.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max by(folder, label, path, type, paused)(syncthing_config_folder_info{label=~\"$folder\"})",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "instant": true,
+         "range": false,
+         "format": "table"
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max by(folder)(syncthing_model_folder_summary{job=\"syncthing/syncthing\",scope=\"global\",type=\"files\"} * on(folder) group_left() syncthing_config_folder_info{label=~\"$folder\"})",
+         "legendFormat": "",
+         "refId": "B",
+         "editorMode": "code",
+         "instant": true,
+         "range": false,
+         "format": "table"
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max by(folder)(syncthing_model_folder_summary{job=\"syncthing/syncthing\",scope=\"global\",type=\"bytes\"} * on(folder) group_left() syncthing_config_folder_info{label=~\"$folder\"})",
+         "legendFormat": "",
+         "refId": "C",
+         "editorMode": "code",
+         "instant": true,
+         "range": false,
+         "format": "table"
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max by(folder)(syncthing_model_folder_summary{job=\"syncthing/syncthing\",scope=\"need\",type=\"files\"} * on(folder) group_left() syncthing_config_folder_info{label=~\"$folder\"})",
+         "legendFormat": "",
+         "refId": "D",
+         "editorMode": "code",
+         "instant": true,
+         "range": false,
+         "format": "table"
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max by(folder)(syncthing_model_folder_summary{job=\"syncthing/syncthing\",scope=\"need\",type=\"bytes\"} * on(folder) group_left() syncthing_config_folder_info{label=~\"$folder\"})",
+         "legendFormat": "",
+         "refId": "E",
+         "editorMode": "code",
+         "instant": true,
+         "range": false,
+         "format": "table"
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max by(folder)(syncthing_model_folder_conflicts_total{job=\"syncthing/syncthing\"} * on(folder) group_left() syncthing_config_folder_info{label=~\"$folder\"})",
+         "legendFormat": "",
+         "refId": "F",
+         "editorMode": "code",
+         "instant": true,
+         "range": false,
+         "format": "table"
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max by(folder)(syncthing_model_folder_state{job=\"syncthing/syncthing\"} * on(folder) group_left() syncthing_config_folder_info{label=~\"$folder\"})",
+         "legendFormat": "",
+         "refId": "G",
+         "editorMode": "code",
+         "instant": true,
+         "range": false,
+         "format": "table"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "custom": {
+          "align": "auto",
+          "cellOptions": {
+           "type": "auto"
+          },
+          "inspect": false
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Файлов"
+          },
+          "properties": [
+           {
+            "id": "unit",
+            "value": "short"
+           },
+           {
+            "id": "decimals",
+            "value": 0
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Размер"
+          },
+          "properties": [
+           {
+            "id": "unit",
+            "value": "bytes"
+           },
+           {
+            "id": "decimals",
+            "value": 1
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Нужно файлов"
+          },
+          "properties": [
+           {
+            "id": "unit",
+            "value": "short"
+           },
+           {
+            "id": "decimals",
+            "value": 0
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Нужно байт"
+          },
+          "properties": [
+           {
+            "id": "unit",
+            "value": "bytes"
+           },
+           {
+            "id": "decimals",
+            "value": 1
+           },
+           {
+            "id": "color",
+            "value": {
+             "mode": "thresholds"
+            }
+           },
+           {
+            "id": "thresholds",
+            "value": {
+             "mode": "absolute",
+             "steps": [
+              {
+               "color": "#0ca30c",
+               "value": null
+              },
+              {
+               "color": "#fab219",
+               "value": 1
+              }
+             ]
+            }
+           },
+           {
+            "id": "custom.cellOptions",
+            "value": {
+             "type": "color-text"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Конфликтов"
+          },
+          "properties": [
+           {
+            "id": "unit",
+            "value": "short"
+           },
+           {
+            "id": "decimals",
+            "value": 0
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Состояние"
+          },
+          "properties": [
+           {
+            "id": "unit",
+            "value": "none"
+           },
+           {
+            "id": "mappings",
+            "value": [
+             {
+              "type": "value",
+              "options": {
+               "0": {
+                "text": "простаивает",
+                "color": "#0ca30c",
+                "index": 0
+               },
+               "1": {
+                "text": "сканирует",
+                "color": "#2a78d6",
+                "index": 1
+               },
+               "2": {
+                "text": "ждёт скана",
+                "color": "#fab219",
+                "index": 2
+               },
+               "3": {
+                "text": "ждёт синхронизации",
+                "color": "#fab219",
+                "index": 3
+               },
+               "4": {
+                "text": "готовится",
+                "color": "#2a78d6",
+                "index": 4
+               },
+               "5": {
+                "text": "синхронизирует",
+                "color": "#2a78d6",
+                "index": 5
+               },
+               "6": {
+                "text": "очищает",
+                "color": "#2a78d6",
+                "index": 6
+               },
+               "7": {
+                "text": "ждёт очистки",
+                "color": "#fab219",
+                "index": 7
+               },
+               "8": {
+                "text": "ОШИБКА",
+                "color": "#d03b3b",
+                "index": 8
+               }
+              }
+             }
+            ]
+           },
+           {
+            "id": "custom.cellOptions",
+            "value": {
+             "type": "color-text"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+         "show": false
+        },
+        "sortBy": []
+       },
+       "transparent": false,
+       "transformations": [
+        {
+         "id": "joinByField",
+         "options": {
+          "byField": "folder",
+          "mode": "outer"
+         }
+        },
+        {
+         "id": "organize",
+         "options": {
+          "excludeByName": {
+           "Time": true,
+           "Time 1": true,
+           "Time 2": true,
+           "Time 3": true,
+           "Time 4": true,
+           "Time 5": true,
+           "Time 6": true,
+           "Time 7": true,
+           "folder": true,
+           "Value #A": true
+          },
+          "indexByName": {
+           "label": 0,
+           "path": 1,
+           "type": 2,
+           "paused": 3,
+           "Value #G": 4,
+           "Value #B": 5,
+           "Value #C": 6,
+           "Value #D": 7,
+           "Value #E": 8,
+           "Value #F": 9
+          },
+          "renameByName": {
+           "label": "Папка",
+           "path": "Путь",
+           "type": "Тип",
+           "paused": "На паузе",
+           "Value #G": "Состояние",
+           "Value #B": "Файлов",
+           "Value #C": "Размер",
+           "Value #D": "Нужно файлов",
+           "Value #E": "Нужно байт",
+           "Value #F": "Конфликтов"
+          }
+         }
+        }
+       ],
+       "id": 24,
+       "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 42
+       }
+      }
+     ]
+    }

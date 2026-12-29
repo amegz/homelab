@@ -1,0 +1,15 @@
+# CDI (импорт образов в PVC): тоже только на ноде nas
+apiVersion: cdi.kubevirt.io/v1beta1
+kind: CDI
+metadata:
+  name: cdi
+spec:
+  config:
+    featureGates: [HonorWaitForFirstConsumer]
+  imagePullPolicy: IfNotPresent
+  infra:
+    nodeSelector: {role: home}
+    tolerations: [{key: home, operator: Exists}]
+  workload:
+    nodeSelector: {role: home}
+    tolerations: [{key: home, operator: Exists}]

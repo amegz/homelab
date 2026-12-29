@@ -1,0 +1,383 @@
+# Алерты Grafana для cert-manager (готовность, продление, срок действия, ACME, компоненты).
+# Сгенерировано operators/cert-manager/dashboards.py — НЕ ПРАВИТЬ РУКАМИ. Доставка — корневая политика (Telegram).
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaAlertRuleGroup
+metadata:
+  name: certmanager
+  namespace: cert-manager
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  folderUID: f-network
+  interval: 1m
+  name: certmanager
+  rules:
+  - uid: certmgr-cert-not-ready
+    title: 'cert-manager: сертификат не Ready'
+    condition: C
+    for: 15m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: Сертификат {{ $labels.exported_namespace }}/{{ $labels.name }} не Ready уже 15+ минут
+      description: 'Выпуск или продление не завершаются. Пока старый сертификат действует, сайт работает, но срок идёт. Диагностика: kubectl -n {{ $labels.exported_namespace }} describe certificate {{ $labels.name }}; kubectl get certificaterequest,order,challenge -A; kubectl -n cert-manager logs deploy/cert-manager. Типичные причины: DNS домена не указывает на кластер, HTTP-01 не доходит до solver-пода (Gateway/NetworkPolicy), лимиты Let''s Encrypt.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: &id001
+          type: prometheus
+          uid: victoriametrics
+        expr: (certmanager_certificate_ready_status{condition="True"} == 0) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: certmgr-renewal-overdue
+    title: 'cert-manager: продление просрочено'
+    condition: C
+    for: 1h
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'Сертификат {{ $labels.exported_namespace }}/{{ $labels.name }}: точка продления прошла 2+ суток назад, а новый не выпущен'
+      description: 'cert-manager должен продлевать сертификат сразу после точки renewal (за 30 дней до конца). Раннее предупреждение: до истечения ещё около 4 недель. Проверить: kubectl -n {{ $labels.exported_namespace }} describe certificate {{ $labels.name }}; kubectl get order,challenge -A; логи kubectl -n cert-manager logs deploy/cert-manager.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (time() - certmanager_certificate_renewal_timestamp_seconds > 2 * 86400) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: certmgr-expiry-14d
+    title: 'cert-manager: сертификат истекает < 14 дней'
+    condition: C
+    for: 30m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: Сертификат {{ $labels.exported_namespace }}/{{ $labels.name }} истекает меньше чем через 14 дней
+      description: 'Продление должно было пройти за 30 дней до конца, значит оно не работает. Срочно разобраться, пока не стало критично: kubectl -n {{ $labels.exported_namespace }} describe certificate {{ $labels.name }}; kubectl get order,challenge -A; kubectl -n cert-manager logs deploy/cert-manager. Принудительно перевыпустить: cmctl renew {{ $labels.name }} -n {{ $labels.exported_namespace }}.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (((certmanager_certificate_expiration_timestamp_seconds - time()) / 86400 < 14) and ((certmanager_certificate_expiration_timestamp_seconds - time()) / 86400 >= 5)) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: certmgr-expiry-5d
+    title: 'cert-manager: сертификат истекает < 5 дней'
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: 'КРИТИЧНО: сертификат {{ $labels.exported_namespace }}/{{ $labels.name }} истекает меньше чем через 5 дней'
+      description: 'Через несколько дней сайт покажет клиентам ошибку сертификата (а для почты — отказ TLS). Перевыпустить вручную: cmctl renew {{ $labels.name }} -n {{ $labels.exported_namespace }} (или kubectl delete secret с TLS — cert-manager выпустит заново), затем проверить kubectl get certificate -A и рестарт cilium-envoy/stalwart, если сертификат не подхватился.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: ((certmanager_certificate_expiration_timestamp_seconds - time()) / 86400 < 5) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: certmgr-acme-errors
+    title: 'cert-manager: ошибки ACME'
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'cert-manager: ACME-сервер {{ $labels.host }} отвечает ошибкой {{ $labels.status }} на {{ $labels.action }}'
+      description: 'Let''s Encrypt вернул 4xx/5xx на запрос cert-manager. 429 — исчерпан лимит выпусков (подождать, не пересоздавать Certificate), 400/403 — отклонена проверка домена, 5xx — проблемы у Let''s Encrypt. Логи: kubectl -n cert-manager logs deploy/cert-manager | grep -i acme; kubectl get challenge,order -A.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (sum by (host, action, status)(increase(certmanager_http_acme_client_request_count{status!~"[23].."}[30m])) > 0) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: certmgr-issuance-errors
+    title: 'cert-manager: ошибки выпуска'
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'cert-manager: контроллер {{ $labels.controller }} повторяет ошибки выпуска (3+ за 30 минут)'
+      description: 'Несколько ошибок подряд в цепочке выпуска сертификата (order/challenge/request). Одиночная ошибка при повторе — норма, серия — нет. Проверить: kubectl get certificaterequest,order,challenge -A; kubectl describe challenge <имя> (поле Reason); логи kubectl -n cert-manager logs deploy/cert-manager.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (sum by (controller)(increase(certmanager_controller_sync_error_count{controller=~"orders|challenges|certificaterequests.*|certificates.*"}[30m])) >= 3) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: certmgr-component-down
+    title: 'cert-manager: компонент недоступен'
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'cert-manager: компонент {{ $labels.job }} недоступен'
+      description: 'Контроллер, cainjector или webhook не отвечает 10+ минут (или контроллер пропал совсем). Без контроллера сертификаты не продлеваются; без webhook нельзя создавать Certificate; без cainjector устаревает CA в webhook-конфигурациях. Проверить: kubectl -n cert-manager get pods -o wide; kubectl -n cert-manager describe pod <имя>; kubectl -n cert-manager logs <имя>.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (up{namespace="cert-manager",job=~"cert-manager|cainjector|webhook"} == 0 or absent(up{namespace="cert-manager",job="cert-manager"})) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  resyncPeriod: 30m

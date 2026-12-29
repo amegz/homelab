@@ -1,0 +1,10 @@
+# Сертификат git.example.com от cert-manager. Применять ТОЛЬКО после переключения DNS git.example.com на ноду role=git:
+# HTTP-01 упирается в старый сервер, пока DNS указывает на него (повторные неудачи съедают лимит Let's Encrypt).
+# До переключения секрет git-example-com-tls (ns gateway) создаётся вручную из действующего сертификата старого сервера.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: {name: git-example-com, namespace: gateway}
+spec:
+  secretName: git-example-com-tls
+  dnsNames: [git.example.com]
+  issuerRef: {kind: ClusterIssuer, name: letsencrypt-prod}

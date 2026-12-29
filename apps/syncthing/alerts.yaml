@@ -1,0 +1,227 @@
+# Дашборд и алерты Syncthing (папка Grafana f-home). СГЕНЕРИРОВАНО apps/syncthing/dashboards.py — руками не править.
+# Применяет apps/monitoring/dashboards.sh. Метрики: /metrics Syncthing (job syncthing/syncthing) и kube-state-metrics для лимита памяти.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaAlertRuleGroup
+metadata:
+  name: syncthing-alerts
+  namespace: syncthing
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  folderUID: f-home
+  interval: 1m
+  name: syncthing-alerts
+  rules:
+  - uid: sync-metrics-down
+    title: 'Syncthing: нет метрик'
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'Syncthing: сервис не отдаёт метрики больше 10 минут'
+      description: 'Под syncthing на nas недоступен или /metrics не отвечает: синхронизация не идёт. Проверить: kubectl -n syncthing get pods; kubectl -n syncthing logs deploy/syncthing. Частая причина — перезагрузка nas.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: &id001
+          type: prometheus
+          uid: victoriametrics
+        expr: (absent(up{job="syncthing/syncthing"}) or up{job="syncthing/syncthing"} == 0) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: sync-folder-error
+    title: 'Syncthing: ошибка папки'
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'Syncthing: папка {{ $labels.folder }} в состоянии ошибки больше 10 минут'
+      description: 'Папка не синхронизируется. Открыть https://sync.example.com, посмотреть текст ошибки у папки (обычно нет каталога/метки .stfolder, нет прав или места). Логи: kubectl -n syncthing logs deploy/syncthing. Идентификатор в метке folder, имя — в таблице «Состояние папок» на дашборде.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (syncthing_model_folder_state{job="syncthing/syncthing"} >= 8 or syncthing_model_folder_state{job="syncthing/syncthing"} < 0) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: sync-stuck
+    title: 'Syncthing: синхронизация застряла'
+    condition: C
+    for: 30m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'Syncthing: папка {{ $labels.label }} 8 часов не может докачать данные'
+      description: Остаток к получению не уменьшается 8 часов и входящего трафика почти нет. Скорее всего, нужные файлы есть только на отключённом устройстве (телефон, ноутбук) — включить его; иначе смотреть вкладку «Требуют синхронизации» в https://sync.example.com и логи пода.
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: ((min_over_time(syncthing_model_folder_summary{job="syncthing/syncthing",scope="need",type="bytes"}[8h]) > 0 and delta(syncthing_model_folder_summary{job="syncthing/syncthing",scope="need",type="bytes"}[8h]) >= 0) * on(folder) group_left(label) syncthing_config_folder_info and on() (sum(rate(syncthing_protocol_recv_bytes_total{job="syncthing/syncthing"}[1h])) < 20000)) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: sync-device-offline
+    title: 'Syncthing: постоянное устройство давно офлайн'
+    condition: C
+    for: 30m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'Syncthing: устройство {{ $labels.name }} не на связи больше 6 часов'
+      description: Устройство, которое обычно подключено почти всегда (онлайн более 80% времени за неделю), пропало. Постоянными считаются только такие устройства, поэтому телефоны и ноутбуки алерт не вызывают. Проверить, включено ли оно и запущен ли Syncthing; для постоянных устройств — сеть и питание. Алерт погаснет сам, когда доля онлайна упадёт или устройство вернётся.
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: ((max_over_time(syncthing_connections_active{job="syncthing/syncthing"}[6h]) == 0 and on(device) avg_over_time((syncthing_connections_active{job="syncthing/syncthing"} > bool 0)[7d:5m] offset 6h) > 0.8) * on(device) group_left(name) syncthing_config_device_info) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  resyncPeriod: 30m

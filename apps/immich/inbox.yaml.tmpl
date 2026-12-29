@@ -1,0 +1,66 @@
+# «Входящие» Immich: всё, что лежит в /var/mnt/tank/immich/import, раз в 10 минут загружается в Immich (immich-cli по API) и удаляется из папки. ШАБЛОН: рендер lib/common.sh (cluster.env).
+# Положить файлы можно по SFTP (files.example.com:2222), Syncthing или копировщиком старых фото. Загруженное попадает в хранилище Immich (/data), дубликаты (по хэшу) просто удаляются из папки.
+# Нужен API-ключ Immich в Secret immich-api-key (ключ `key`; создаёт владелец: Аккаунт -> Ключи API -> Secret). Без секрета установщик это не применяет.
+# Безопасность: берём только «устоявшиеся» файлы (mtime старше 10 минут, не скрытые) — недописанный по SFTP файл не уйдёт и не будет удалён; --delete удаляет локальный файл только после успешной загрузки.
+# Работает от root: файлы во входящих создают разные процессы (SFTPGo — root), а удалять надо и в чужих подкаталогах. Привилегий нет, tank смонтирован только в эту папку.
+# Параллельность низкая (2): загрузка запускает миниатюры и ML на том же процессоре, что Plex.
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: immich-inbox, namespace: immich}
+spec:
+  schedule: "*/10 * * * *"
+  concurrencyPolicy: Forbid          # большая очередь не должна порождать второй запуск поверх первого
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 86400   # суточный потолок: застрявший запуск не висит вечно
+      template:
+        metadata: {labels: {app: immich-inbox}}
+        spec:
+          restartPolicy: Never
+          nodeSelector: {role: home}
+          tolerations: [{key: home, operator: Exists, effect: NoSchedule}]
+          automountServiceAccountToken: false
+          containers:
+          - name: inbox
+            image: ghcr.io/immich-app/immich-cli:${IMMICH_CLI_VERSION}
+            command:
+            - sh
+            - -c
+            - |
+              set -u
+              cd /import
+              rc=0
+              # две попытки: сервер Immich может быть недоступен (рестарт, OOM) — тогда файлы остаются во входящих (--delete удаляет только после успешной загрузки)
+              for attempt in 1 2; do
+                find . -type f -mmin +10 ! -name '.*' -size +0 -print0 > /tmp/list
+                n=$(tr -cd '\0' < /tmp/list | wc -c)
+                echo "попытка $attempt: готовых файлов во входящих: $n"
+                [ "$n" -gt 0 ] || { rc=0; break; }
+                rc=0
+                xargs -0 -n 100 node /usr/src/app/packages/cli/dist upload --album --delete --delete-duplicates --concurrency 2 --no-progress < /tmp/list || rc=$?
+                [ "$rc" -eq 0 ] && break
+                echo "часть порций не загрузилась (код $rc)"
+                [ "$attempt" = 1 ] && sleep 60
+              done
+              # уборка пустых папок — всегда, даже после сбоя
+              find . -mindepth 1 -type d -empty -delete || true
+              [ "$rc" -eq 0 ] || echo "остались невыгруженные файлы: следующий запуск повторит"
+              exit $rc
+            env:
+            - {name: IMMICH_INSTANCE_URL, value: "http://immich-server:2283/api"}
+            - {name: IMMICH_API_KEY, valueFrom: {secretKeyRef: {name: immich-api-key, key: key}}}
+            - {name: IMMICH_CONFIG_DIR, value: /tmp/immich}
+            securityContext: {runAsUser: 0, allowPrivilegeEscalation: false, capabilities: {drop: [ALL], add: [DAC_OVERRIDE, FOWNER]}}
+            volumeMounts:
+            - {name: inbox, mountPath: /import}
+            - {name: tmp, mountPath: /tmp}
+            resources:
+              requests: {cpu: 100m, memory: 256Mi}
+              limits: {memory: 1Gi}
+          volumes:
+          - {name: inbox, hostPath: {path: /var/mnt/tank/immich/import, type: Directory}}
+          - {name: tmp, emptyDir: {}}

@@ -1,0 +1,29 @@
+# Маршруты Gateway public: webmail на m.example.com, HTTP-сервис Stalwart (JMAP, OAuth, страница пользователя) на mail.example.com; админка — на mailadmin.example.com.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: bulwark, namespace: mail}
+spec:
+  parentRefs: [{name: public, namespace: gateway, sectionName: https-m}]
+  hostnames: [m.example.com]
+  rules:
+  # собственная админка Bulwark (ADMIN_PASSWORD не задан, панель отключена) снаружи не нужна — закрыта редиректом
+  - matches: [{path: {type: PathPrefix, value: /admin}}, {path: {type: PathPrefix, value: /api/admin}}, {path: {type: PathPrefix, value: /setup}}]
+    filters:
+    - type: RequestRedirect
+      requestRedirect: {path: {type: ReplaceFullPath, replaceFullPath: /}, statusCode: 302}
+  - backendRefs: [{name: bulwark, port: 3000}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: stalwart-web, namespace: mail}
+spec:
+  parentRefs: [{name: public, namespace: gateway, sectionName: https-mail}]
+  hostnames: [mail.example.com]
+  rules:
+  # Админка Stalwart живёт на отдельном закрытом адресе mailadmin.example.com (apps/mail/admin-sso.yaml.tmpl: oauth2-proxy + GitLab); здесь, на публичном хосте, /admin ведёт туда.
+  # Остальное (JMAP, OAuth, /login, /account) остаётся: к mail.example.com ходят браузеры webmail (Bulwark) и почтовые клиенты.
+  - matches: [{path: {type: PathPrefix, value: /admin}}]
+    filters:
+    - type: RequestRedirect
+      requestRedirect: {hostname: mailadmin.example.com, path: {type: ReplaceFullPath, replaceFullPath: /admin/}, statusCode: 302}
+  - backendRefs: [{name: stalwart, port: 8080}]

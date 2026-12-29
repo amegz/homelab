@@ -1,0 +1,11 @@
+# prometheus-smartctl-exporter: SMART всех дисков ноды nas (HDD tank + NVMe). У m и n3 диски виртуальные — там SMART не нужен.
+# Под privileged (доступ к /dev/sd*, /dev/nvme*) -> namespace monitoring-agents.
+nodeSelector: {role: home}
+tolerations: [{key: home, operator: Exists}]
+serviceMonitor:
+  enabled: true
+  interval: 60s
+  scrapeTimeout: 30s
+resources:
+  requests: {cpu: 10m, memory: 32Mi}
+  limits: {memory: 128Mi}

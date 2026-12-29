@@ -1,0 +1,9 @@
+# helm upgrade --install metrics-server metrics-server --namespace kube-system --repo https://kubernetes-sigs.github.io/metrics-server/ --version $METRICS_SERVER_VERSION -f values.yaml
+# kubelet на Talos отдаёт самоподписанный serving-сертификат; одна нода, метрики берутся с той же ноды -> проверку TLS kubelet отключаем.
+# (Альтернатива: kubelet rotate-server-certificates + kubelet-serving-cert-approver.)
+args:
+  - --kubelet-insecure-tls
+  - --kubelet-preferred-address-types=InternalIP
+
+# taints нод role=mail / role=git: работает на любой ноде
+tolerations: [{key: role, operator: Exists}]

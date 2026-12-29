@@ -1,0 +1,98 @@
+# Проверка версий ПО кластера раз в неделю (namespace version-watch, нода nas). ШАБЛОН: рендер lib/common.sh (cluster.env).
+# Прав на чтение кластера у этого задания НЕТ: ни ClusterRole, ни доступа к Secret/ConfigMap приложений. Есть одна запись — собственный ConfigMap version-watch-state
+# (что уже сообщали). Модель вызывается без инструментов (--tools ""), в сеть ходит только скрипт check.py, и только по адресам из политики ниже.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: version-watch, namespace: version-watch}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: version-watch-state, namespace: version-watch}
+rules:
+- apiGroups: [""]
+  resources: [configmaps]
+  resourceNames: [version-watch-state]
+  verbs: [get, patch, update]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: version-watch-state, namespace: version-watch}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: version-watch-state}
+subjects: [{kind: ServiceAccount, name: version-watch, namespace: version-watch}]
+---
+# Исходящий трафик: apiserver (только запись состояния), DNS и внешние источники. Входящих соединений под не принимает.
+#  GitHub (релизы), raw.githubusercontent.com (README чартов), Artifact Hub (чарты), Docker Hub (теги GitLab), plex.tv, Anthropic (модель), Telegram.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata: {name: version-watch-egress, namespace: version-watch}
+spec:
+  endpointSelector: {matchLabels: {app: version-watch}}
+  egress:
+  - toEntities: [kube-apiserver, remote-node, host]
+    toPorts: [{ports: [{port: "6443", protocol: TCP}, {port: "443", protocol: TCP}]}]
+  - toEndpoints: [{matchLabels: {k8s:io.kubernetes.pod.namespace: kube-system, k8s-app: kube-dns}}]
+    toPorts:
+    - ports: [{port: "53", protocol: UDP}, {port: "53", protocol: TCP}]
+      rules: {dns: [{matchPattern: "*"}]}
+  - toFQDNs:
+    - {matchName: api.github.com}
+    - {matchName: raw.githubusercontent.com}
+    - {matchName: artifacthub.io}
+    - {matchName: hub.docker.com}
+    - {matchName: plex.tv}
+    - {matchName: api.anthropic.com}
+    - {matchName: api.telegram.org}
+    toPorts: [{ports: [{port: "443", protocol: TCP}]}]
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: version-watch, namespace: version-watch}
+spec:
+  schedule: "${VERSION_WATCH_SCHEDULE}"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0                 # при сбое run.sh сам шлёт в Telegram «проверка не получилась»
+      activeDeadlineSeconds: 900
+      template:
+        metadata: {labels: {app: version-watch}}
+        spec:
+          restartPolicy: Never
+          serviceAccountName: version-watch
+          imagePullSecrets: [{name: registry-pull}]   # копия из namespace cluster-report (install.sh)
+          nodeSelector: {role: home}
+          tolerations: [{key: home, operator: Exists, effect: NoSchedule}]
+          securityContext: {runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001, seccompProfile: {type: RuntimeDefault}}
+          containers:
+          - name: watch
+            image: ${CLUSTER_REPORT_IMAGE}
+            imagePullPolicy: IfNotPresent
+            command: ["/scripts/run.sh"]
+            env:
+            - {name: CLAUDE_CODE_OAUTH_TOKEN, valueFrom: {secretKeyRef: {name: claude-oauth, key: token}}}   # копия из namespace cluster-report (install.sh)
+            - {name: GITHUB_TOKEN, valueFrom: {secretKeyRef: {name: github-token, key: token, optional: true}}}   # необязательно: поднимает лимит GitHub API с 60 до 5000 запросов/час
+            - {name: REPORT_MODEL, value: "${CLUSTER_REPORT_MODEL}"}
+            - {name: REPORT_CHAT_ID, value: "${CLUSTER_REPORT_CHAT_ID}"}
+            securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+            volumeMounts:
+            - {name: scripts, mountPath: /scripts, readOnly: true}
+            - {name: config, mountPath: /config, readOnly: true}
+            - {name: telegram, mountPath: /secrets/telegram, readOnly: true}
+            - {name: work, mountPath: /work}
+            - {name: tmp, mountPath: /tmp}
+            resources:
+              requests: {cpu: 100m, memory: 512Mi}
+              limits: {memory: 1536Mi}
+          volumes:
+          - name: scripts
+            configMap: {name: version-watch-scripts, defaultMode: 0555}
+          - name: config
+            configMap: {name: version-watch-config}
+          - name: telegram
+            secret: {secretName: telegram-bot, items: [{key: token, path: token}]}
+          - {name: work, emptyDir: {sizeLimit: 256Mi}}
+          - {name: tmp, emptyDir: {sizeLimit: 128Mi}}

@@ -1,0 +1,9 @@
+# Метрики ВСЕХ кластеров CNPG (gitlab-db, stalwart-db, grafana-db, ...): один PodMonitor на метку cnpg.io/cluster, порт metrics (9187) каждого инстанса.
+# Так новому кластеру не нужны ни свой PodMonitor, ни поле .spec.monitoring.enablePodMonitor (оно объявлено устаревшим). Применяет operators/cnpg/install.sh.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata: {name: cnpg-clusters, namespace: cnpg-system}
+spec:
+  namespaceSelector: {any: true}
+  selector: {matchExpressions: [{key: cnpg.io/cluster, operator: Exists}]}
+  podMetricsEndpoints: [{port: metrics, interval: 30s}]

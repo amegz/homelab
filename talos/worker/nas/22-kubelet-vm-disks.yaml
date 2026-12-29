@@ -1,0 +1,11 @@
+# nas: kubelet в Talos работает в своём окружении и не видит /var/lib/vm-disks — каталог томов local-path-provisioner (StorageClass nas-local, apps/kubevirt/local-path.yaml).
+# Для PV типа `local` kubelet сам проверяет путь («path ... does not exist»), поэтому каталог монтируем в kubelet (как /var/mnt/longhorn на остальных нодах).
+# PV типа local нужны ради fsGroup: постоянному vTPM/EFI Windows нужен каталог, доступный qemu (uid 107).
+# Применение: talosctl -n 192.0.2.10 -e 192.0.2.10 patch mc --patch @talos/worker/nas/22-kubelet-vm-disks.yaml --mode=no-reboot (kubelet перезапускается ~30 с, поды продолжают работать).
+machine:
+  kubelet:
+    extraMounts:
+      - destination: /var/lib/vm-disks
+        type: bind
+        source: /var/lib/vm-disks
+        options: [bind, rshared, rw]

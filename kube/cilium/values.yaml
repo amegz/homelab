@@ -1,0 +1,102 @@
+#  helm upgrade --install cilium cilium --namespace kube-system --repo https://helm.cilium.io/ --version 1.20.4 -f cilium.yaml
+ipam:
+  mode: kubernetes
+cni:
+  exclusive: false          # не прятать чужие CNI-конфиги (*.cilium_bak): нужен Multus на ноде nas (ВМки KubeVirt: сети isolated/lan, apps/kubevirt)
+kubeProxyReplacement: true
+
+# Talos
+securityContext:
+  capabilities:
+    ciliumAgent:
+      - CHOWN
+      - KILL
+      - NET_ADMIN
+      - NET_RAW
+      - IPC_LOCK
+      - SYS_ADMIN
+      - SYS_RESOURCE
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    cleanCiliumState:
+      - NET_ADMIN
+      - SYS_ADMIN
+      - SYS_RESOURCE
+cgroup:
+  autoMount:
+    enabled: false
+  hostRoot: /sys/fs/cgroup
+k8sServiceHost: localhost   # KubePrism
+k8sServicePort: 7445
+
+# туннель между нодами + прозрачное шифрование WireGuard
+routingMode: tunnel
+tunnelProtocol: vxlan
+underlayProtocol: ipv6    # туннель (vxlan внутри WireGuard) между нодами по IPv6: домашняя нода (NAS) за NAT/CGNAT, входящего IPv4 у неё нет;
+                          # у m и n2 есть глобальный IPv6; смена — на весь кластер (рестарт агентов). Нужны udp/51871 (WG) между нодами и по IPv6
+encryption:
+  enabled: true
+  type: wireguard
+  nodeEncryption: true      # ноды в разных странах: шифруем и нода<->нода, не только pod<->pod
+# udp/51871 (wireguard) и udp/8472 (vxlan) должны быть открыты между нодами
+
+ipv6:
+  enabled: true
+enableIPv6Masquerade: true  # pod ULA fd00:10:244::/56 наружу через v6-адрес ноды
+
+# Метрики для VictoriaMetrics (apps/monitoring): чарт создаёт ServiceMonitor, оператор VM конвертирует их в свои объекты. CRD — operators/prometheus-crds (ставятся ДО Cilium).
+# Метрики агента Cilium читаются при старте агента: после helm upgrade агенты перезапускать по одному (nas — последним.
+prometheus:
+  enabled: true
+  serviceMonitor: {enabled: true, trustCRDsExist: true}
+
+operator:
+  prometheus:
+    enabled: true
+    serviceMonitor: {enabled: true}
+  replicas: 1               # одна нода
+  tolerations:              # дефолты чарта + role (агент и envoy и так терпят всё)
+    - {key: node-role.kubernetes.io/control-plane, operator: Exists}
+    - {key: node-role.kubernetes.io/master, operator: Exists}
+    - {key: node.kubernetes.io/not-ready, operator: Exists}
+    - {key: node.cloudprovider.kubernetes.io/uninitialized, operator: Exists}
+    - {key: role, operator: Exists}     # taints нод role=mail / role=git
+
+hubble:                     # доступ: kubectl -n kube-system port-forward svc/hubble-ui 12000:80
+  metrics:                  # метрики потоков (без L7 httpV2: он дорогой по кардинальности, а L7-политик у нас нет)
+    enabled: [dns, drop, tcp, flow, icmp, port-distribution]
+    serviceMonitor: {enabled: true}
+  relay:                    # relay и UI живут на nas (m тесный по CPU: 2 vCPU); данные Hubble агенты отдают по сети подов
+    enabled: true
+    nodeSelector: {role: home}
+    tolerations: [{key: home, operator: Exists}]
+  ui:
+    enabled: true
+    nodeSelector: {role: home}
+    tolerations: [{key: home, operator: Exists}]
+
+pmtuDiscovery:
+  enabled: true
+# один белый IP: Gateway API с Envoy на hostNetwork (80/443 прямо на ноде), LB-IP (bgp/l2) не нужен
+# CRD: https://raw.githubusercontent.com/kubernetes-sigs/gateway-api/v1.6.3/config/crd/standard/gateway.networking.k8s.io_{gatewayclasses,gateways,httproutes,referencegrants,grpcroutes,backendtlspolicies,tlsroutes}.yaml
+gatewayAPI:
+  enabled: true
+  hostNetwork:
+    enabled: true
+envoy:
+  prometheus:
+    enabled: true
+    serviceMonitor: {enabled: true}
+  securityContext:
+    capabilities:
+      keepCapNetBindService: true   # bind 80/443
+      envoy:
+        - NET_ADMIN
+        - SYS_ADMIN
+        - NET_BIND_SERVICE
+hostPort:
+  enabled: true
+nodePort:
+  enabled: true

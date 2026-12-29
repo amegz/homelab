@@ -1,0 +1,11 @@
+# Пример: настоящие значения в репозиторий не включены, подставьте свои.
+apiVersion: v1
+kind: Secret
+metadata: {name: plex-identity, namespace: plex}
+type: Opaque
+stringData:
+  MachineIdentifier: "<MACHINEIDENTIFIER>"
+  PlexOnlineHome: "<PLEXONLINEHOME>"
+  PlexOnlineMail: "<PLEXONLINEMAIL>"
+  PlexOnlineToken: "<PLEXONLINETOKEN>"
+  PlexOnlineUsername: "<PLEXONLINEUSERNAME>"

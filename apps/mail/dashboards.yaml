@@ -1,0 +1,3156 @@
+# Сгенерировано apps/mail/dashboards.py — НЕ ПРАВИТЬ РУКАМИ (правьте генератор и запустите: python3 -I apps/mail/dashboards.py).
+# Применяет apps/monitoring/dashboards.sh. Папка Grafana: f-mail.
+# Дашборды: «Почта (Stalwart)» (mail-stalwart) и «Почта: безопасность и хранилище» (mail-security).
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: mail-stalwart
+  namespace: mail
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  folderUID: f-mail
+  resyncPeriod: 30m
+  json: |-
+    {
+     "uid": "mail-stalwart",
+     "title": "Почта (Stalwart)",
+     "description": "Stalwart на ноде m: доступность, доставка и очередь, соединения, доступность снаружи, ресурсы. Безопасность и хранилище — на дашборде «Почта: безопасность и хранилище».",
+     "tags": [
+      "mail",
+      "stalwart"
+     ],
+     "timezone": "browser",
+     "schemaVersion": 39,
+     "version": 1,
+     "editable": true,
+     "graphTooltip": 1,
+     "refresh": "1m",
+     "time": {
+      "from": "now-6h",
+      "to": "now"
+     },
+     "timepicker": {
+      "refresh_intervals": [
+       "30s",
+       "1m",
+       "5m",
+       "15m",
+       "1h"
+      ]
+     },
+     "templating": {
+      "list": []
+     },
+     "annotations": {
+      "list": []
+     },
+     "links": [],
+     "panels": [
+      {
+       "type": "row",
+       "title": "Сводка",
+       "collapsed": false,
+       "id": 1,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+       },
+       "panels": []
+      },
+      {
+       "type": "stat",
+       "title": "Stalwart",
+       "description": "Отвечает ли Stalwart на сбор метрик (/metrics/prometheus). DOWN — почта, вероятно, недоступна: смотреть `kubectl -n mail get pod,events`.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max(up{job=\"mail/stalwart\"})",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [
+          {
+           "type": "value",
+           "options": {
+            "0": {
+             "text": "DOWN",
+             "color": "#d03b3b",
+             "index": 0
+            },
+            "1": {
+             "text": "UP",
+             "color": "#0ca30c",
+             "index": 1
+            }
+           }
+          }
+         ],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#d03b3b",
+            "value": null
+           },
+           {
+            "color": "#0ca30c",
+            "value": 1
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+         "valueSize": 28
+        }
+       },
+       "transparent": false,
+       "id": 2,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Аптайм пода",
+       "description": "Сколько работает текущий под Stalwart. Меньше часа — недавно перезапускался (счётчики метрик обнулились). Частые перезапуски — смотреть `kubectl -n mail describe pod`, нагрузку на ноду m.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "time() - max(kube_pod_start_time{exported_namespace=\"mail\", exported_pod=~\"stalwart-[a-z0-9]{8,10}-[a-z0-9]{5}\"})",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#d03b3b",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 600
+           },
+           {
+            "color": "#0ca30c",
+            "value": 3600
+           }
+          ]
+         },
+         "decimals": 1
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 3,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Повторы доставки (1 ч)",
+       "description": "Сколько раз за последний час письмо вернулось в очередь на повторную отправку (получатель недоступен, временный отказ, ошибка TLS). В норме 0–2 в час; 8 и больше — письма застревают.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(stalwart_queue_rescheduled_total{job=\"mail/stalwart\"}[1h]))",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#0ca30c",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 4
+           },
+           {
+            "color": "#d03b3b",
+            "value": 8
+           }
+          ]
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 4,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Неудачных входов (1 ч)",
+       "description": "Неудачные попытки аутентификации (SMTP/IMAP/HTTP) за час. Обычный фон интернета — до нескольких десятков; сотни — подбор паролей (Stalwart банит адреса сам, см. дашборд безопасности).",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(stalwart_auth_failed_total{job=\"mail/stalwart\"}[1h]))",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#0ca30c",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 100
+           },
+           {
+            "color": "#d03b3b",
+            "value": 250
+           }
+          ]
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 5,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Активные соединения",
+       "description": "Сейчас открытых соединений SMTP+IMAP+HTTP/JMAP+POP3. Почтовые клиенты держат IMAP IDLE, поэтому 2–10 — норма. Резкий рост — наплыв ботов.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum({job=\"mail/stalwart\",__name__=~\"stalwart_(smtp|imap|http|pop3)_active_connections\"})",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "fixed",
+          "fixedColor": "#2a78d6"
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 6,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Доступно снаружи",
+       "description": "Минимум по blackbox-пробам с n3: порты 143/465/587 на m.example.com и HTTPS m / mailadmin. Сбой — смотреть ряд «Доступность снаружи» ниже, какая именно проба упала.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "min(probe_success{instance=~\"mail[.]homelab[.]tv:(143|465|587)|https://(m|mailadmin)[.]homelab[.]tv/\"})",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [
+          {
+           "type": "value",
+           "options": {
+            "0": {
+             "text": "ЕСТЬ СБОЙ",
+             "color": "#d03b3b",
+             "index": 0
+            },
+            "1": {
+             "text": "ВСЁ ОК",
+             "color": "#0ca30c",
+             "index": 1
+            }
+           }
+          }
+         ],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#d03b3b",
+            "value": null
+           },
+           {
+            "color": "#0ca30c",
+            "value": 1
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+         "valueSize": 24
+        }
+       },
+       "transparent": false,
+       "id": 7,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 1
+       }
+      },
+      {
+       "type": "row",
+       "title": "Трафик и доставка",
+       "collapsed": false,
+       "id": 8,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 5
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "Новые соединения",
+       "description": "Соединений в секунду по протоколам. Нормальный фон: SMTP 0.05–0.2/с (внешние серверы и боты), IMAP 0.1–0.2/с. Всплеск SMTP без роста принятых писем — сканирование.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(stalwart_smtp_connection_start_total{job=\"mail/stalwart\"}[$__rate_interval]))",
+         "legendFormat": "SMTP",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(stalwart_imap_connection_start_total{job=\"mail/stalwart\"}[$__rate_interval]))",
+         "legendFormat": "IMAP",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(stalwart_http_connection_start_total{job=\"mail/stalwart\"}[$__rate_interval]))",
+         "legendFormat": "HTTP/JMAP",
+         "refId": "C",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "ops",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 2,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 18,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "C"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#1baf7a"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 9,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 6
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Исходящая доставка (в час)",
+       "description": "Скользящая сумма за час: попытки доставки, успешные доставки, возвраты в очередь на повтор и постоянные отказы (отправителю ушёл отчёт о недоставке). Повторов заметно больше доставок — получатель/сеть/TLS проблемные.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(stalwart_delivery_attempt_start_total{job=\"mail/stalwart\"}[1h]))",
+         "legendFormat": "попыток",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(stalwart_delivery_delivered_total{job=\"mail/stalwart\"}[1h]))",
+         "legendFormat": "доставлено",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(stalwart_queue_rescheduled_total{job=\"mail/stalwart\"}[1h]))",
+         "legendFormat": "повторов",
+         "refId": "C",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(stalwart_delivery_dsn_perm_fail_total{job=\"mail/stalwart\"}[1h]))",
+         "legendFormat": "постоянных отказов",
+         "refId": "D",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "C"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#1baf7a"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "D"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eda100"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 10,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 6
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Очередь: приток и завершение (в час)",
+       "description": "Сколько писем и отчётов (DMARC) попало в очередь отправки за час и сколько доставка завершила (успех или финальный отказ). У Stalwart нет метрики размера очереди; если «поставлено» долго превышает «завершено» — очередь растёт.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(stalwart_queue_message_queued_total{job=\"mail/stalwart\"}[1h]) + increase(stalwart_queue_report_queued_total{job=\"mail/stalwart\"}[1h]))",
+         "legendFormat": "поставлено в очередь",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(stalwart_delivery_completed_total{job=\"mail/stalwart\"}[1h]))",
+         "legendFormat": "завершено",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 11,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 6
+       }
+      },
+      {
+       "type": "row",
+       "title": "Доступность снаружи",
+       "collapsed": false,
+       "id": 12,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 14
+       },
+       "panels": []
+      },
+      {
+       "type": "state-timeline",
+       "title": "Пробы почтовых сервисов",
+       "description": "Blackbox с ноды n3: TCP-порты 143/465/587 (IMAP, SMTPS, submission) и HTTPS m.example.com, mailadmin. Красное — проба не прошла. Порты 25 и 993 не проверяются: из пода Cilium подменяет адрес.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "probe_success{instance=~\"mail[.]homelab[.]tv:(143|465|587)|https://(m|mailadmin)[.]homelab[.]tv/\"}",
+         "legendFormat": "{{instance}}",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [
+          {
+           "type": "value",
+           "options": {
+            "0": {
+             "text": "DOWN",
+             "color": "#d03b3b",
+             "index": 0
+            },
+            "1": {
+             "text": "UP",
+             "color": "#0ca30c",
+             "index": 1
+            }
+           }
+          }
+         ],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#d03b3b",
+            "value": null
+           },
+           {
+            "color": "#0ca30c",
+            "value": 1
+           }
+          ]
+         },
+         "custom": {
+          "fillOpacity": 85,
+          "lineWidth": 0,
+          "insertNulls": false,
+          "spanNulls": false
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "mergeValues": true,
+        "showValue": "never",
+        "alignValue": "center",
+        "rowHeight": 0.85,
+        "legend": {
+         "showLegend": false,
+         "displayMode": "list",
+         "placement": "bottom"
+        },
+        "tooltip": {
+         "mode": "single",
+         "sort": "none"
+        }
+       },
+       "transparent": false,
+       "id": 13,
+       "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 15
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Время ответа проб",
+       "description": "Время выполнения проб: TCP-подключение — десятки миллисекунд, HTTPS и IMAP-баннер — до 0.5 с. Устойчиво больше секунды — перегрузка m или канала.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "probe_duration_seconds{instance=~\"mail[.]homelab[.]tv:(143|465|587)|https://(m|mailadmin)[.]homelab[.]tv/\"}",
+         "legendFormat": "{{instance}}",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 2,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 14,
+       "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 15
+       }
+      },
+      {
+       "type": "bargauge",
+       "title": "Срок TLS-сертификатов",
+       "description": "Сколько осталось до окончания сертификатов Let's Encrypt (cert-manager): `stalwart-tls` — для SMTP/IMAP, остальные — веб. Обновляются автоматически за 30 дней; меньше 14 дней — обновление сломано.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "certmanager_certificate_expiration_timestamp_seconds{name=~\"stalwart-tls|m-example-com|mail-example-com|mailadmin-example-com\"} - time()",
+         "legendFormat": "{{name}}",
+         "refId": "A",
+         "editorMode": "code",
+         "instant": true,
+         "range": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#d03b3b",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 1209600
+           },
+           {
+            "color": "#0ca30c",
+            "value": 2592000
+           }
+          ]
+         },
+         "min": 0,
+         "max": 7776000
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "valueMode": "color",
+        "namePlacement": "auto",
+        "showUnfilled": true,
+        "minVizHeight": 16,
+        "minVizWidth": 8,
+        "sizing": "auto",
+        "legend": {
+         "showLegend": false
+        }
+       },
+       "transparent": false,
+       "id": 15,
+       "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 15
+       }
+      },
+      {
+       "type": "row",
+       "title": "Ресурсы",
+       "collapsed": false,
+       "id": 16,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 22
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "CPU (ядер)",
+       "description": "Потребление CPU в ядрах. Stalwart в покое — тысячные доли ядра, под нагрузкой (приём пачки писем, антиспам) — до 0.3. Нода m тесная по CPU: устойчивый рост — искать виновника.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"mail\",container=\"stalwart\"}[$__rate_interval]))",
+         "legendFormat": "Stalwart",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"mail\",container=\"postgres\"}[$__rate_interval]))",
+         "legendFormat": "PostgreSQL (stalwart-db)",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 3,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 17,
+       "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 23
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Память (рабочий набор)",
+       "description": "Рабочий набор памяти. Лимит у обоих контейнеров 1 ГиБ (красная пунктирная линия); у Stalwart обычно 100–150 МиБ, у PostgreSQL до 350 МиБ. Приближение к лимиту — OOM-убийство пода.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(container_memory_working_set_bytes{namespace=\"mail\",container=\"stalwart\"})",
+         "legendFormat": "Stalwart",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(container_memory_working_set_bytes{namespace=\"mail\",container=\"postgres\"})",
+         "legendFormat": "PostgreSQL (stalwart-db)",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#0ca30c",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 858993459
+           },
+           {
+            "color": "#d03b3b",
+            "value": 1073741824
+           }
+          ]
+         },
+         "decimals": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "dashed"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 18,
+       "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 23
+       }
+      },
+      {
+       "type": "gauge",
+       "title": "Диск БД Stalwart (PVC)",
+       "description": "Заполнение тома 20 ГиБ с PostgreSQL (письма хранятся в БД). Свыше 85% — расширить том Longhorn или чистить. Общий алерт на заполнение PVC ведёт агент мониторинга.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "100 * kubelet_volume_stats_used_bytes{namespace=\"mail\",persistentvolumeclaim=\"stalwart-db-1\"} / kubelet_volume_stats_capacity_bytes{namespace=\"mail\",persistentvolumeclaim=\"stalwart-db-1\"}",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "instant": true,
+         "range": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percent",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#0ca30c",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 70
+           },
+           {
+            "color": "#d03b3b",
+            "value": 85
+           }
+          ]
+         },
+         "decimals": 1,
+         "min": 100
+        },
+        "overrides": {
+         "reduceOptions": {
+          "calcs": [
+           "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+         },
+         "showThresholdLabels": false,
+         "showThresholdMarkers": true,
+         "orientation": "auto"
+        }
+       },
+       "options": {},
+       "transparent": false,
+       "id": 19,
+       "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 23
+       }
+      }
+     ]
+    }
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: mail-security
+  namespace: mail
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  folderUID: f-mail
+  resyncPeriod: 30m
+  json: |-
+    {
+     "uid": "mail-security",
+     "title": "Почта: безопасность и хранилище",
+     "description": "Аутентификация, блокировки, спам, проверки SPF/DKIM/DMARC и хранилище Stalwart. Основной обзор — «Почта (Stalwart)».",
+     "tags": [
+      "mail",
+      "stalwart",
+      "security"
+     ],
+     "timezone": "browser",
+     "schemaVersion": 39,
+     "version": 1,
+     "editable": true,
+     "graphTooltip": 1,
+     "refresh": "1m",
+     "time": {
+      "from": "now-6h",
+      "to": "now"
+     },
+     "timepicker": {
+      "refresh_intervals": [
+       "30s",
+       "1m",
+       "5m",
+       "15m",
+       "1h"
+      ]
+     },
+     "templating": {
+      "list": []
+     },
+     "annotations": {
+      "list": []
+     },
+     "links": [],
+     "panels": [
+      {
+       "type": "row",
+       "title": "Сводка за сутки",
+       "collapsed": false,
+       "id": 1,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+       },
+       "panels": []
+      },
+      {
+       "type": "stat",
+       "title": "Неудачных входов",
+       "description": "Неудачные попытки входа за 24 часа. Фон интернета ~1000 в сутки (боты подбирают пароли и упираются в баны); в несколько раз больше — целевая атака.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(stalwart_auth_failed_total{job=\"mail/stalwart\"}[24h]))",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#0ca30c",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 1500
+           },
+           {
+            "color": "#d03b3b",
+            "value": 4000
+           }
+          ]
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 2,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Успешных входов",
+       "description": "Успешные аутентификации (почтовые клиенты, отправка) за 24 часа. Падение до нуля при работающих клиентах — признак проблемы со входом.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(stalwart_auth_success_total{job=\"mail/stalwart\"}[24h]))",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "fixed",
+          "fixedColor": "#2a78d6"
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 3,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "IP заблокировано",
+       "description": "Сколько подключений отброшено из-за блокировки адреса (бан за подбор паролей и сканирование) за 24 часа. Сотни — обычный фон; блокировка работает.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(stalwart_security_ip_blocked_total{job=\"mail/stalwart\"}[24h]))",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "fixed",
+          "fixedColor": "#2a78d6"
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 4,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Банов за подбор",
+       "description": "Срабатываний бана за повторные неудачные входы за 24 часа. Показывает, что защита от брутфорса отрабатывает.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(stalwart_security_authentication_ban_total{job=\"mail/stalwart\"}[24h]))",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "fixed",
+          "fixedColor": "#2a78d6"
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 5,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Спам принято",
+       "description": "Письма, помеченные антиспамом при приёме, за 24 часа (для сравнения — «хорошие» на графике ниже).",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(stalwart_message_ingest_spam_total{job=\"mail/stalwart\"}[24h]))",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "fixed",
+          "fixedColor": "#2a78d6"
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 6,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Почтовых ящиков",
+       "description": "Число учётных записей в Stalwart (домены — три). Изменилось без вашего участия — проверить панель mailadmin.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max(stalwart_users{job=\"mail/stalwart\"})",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "fixed",
+          "fixedColor": "#2a78d6"
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 7,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 1
+       }
+      },
+      {
+       "type": "row",
+       "title": "Аутентификация и атаки",
+       "collapsed": false,
+       "id": 8,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 5
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "Входы (в час)",
+       "description": "Скользящая сумма за час. Неудачные 10–50 в час — фон ботов; больше 250 за 15 минут стреляет алерт.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(stalwart_auth_success_total{job=\"mail/stalwart\"}[1h]))",
+         "legendFormat": "успешные",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(stalwart_auth_failed_total{job=\"mail/stalwart\"}[1h]))",
+         "legendFormat": "неудачные",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 9,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 6
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Блокировки (в час)",
+       "description": "Работа защиты Stalwart: сколько обращений отброшено по бану адреса и сколько новых банов выдано.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(stalwart_security_ip_blocked_total{job=\"mail/stalwart\"}[1h]))",
+         "legendFormat": "подключений отброшено",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(stalwart_security_authentication_ban_total{job=\"mail/stalwart\"}[1h]))",
+         "legendFormat": "банов за подбор паролей",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(stalwart_security_scan_ban_total{job=\"mail/stalwart\"}[1h]))",
+         "legendFormat": "банов за сканирование",
+         "refId": "C",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "C"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#1baf7a"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 10,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 6
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Отбито на SMTP (в час)",
+       "description": "Мусорные и запрещённые SMTP-сессии. Рост «нет такого ящика» — подбор адресов; «релей запрещён» — попытки использовать сервер как открытый релей (должно быть почти ноль).",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(stalwart_smtp_invalid_command_total{job=\"mail/stalwart\"}[1h]))",
+         "legendFormat": "неверная команда",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(stalwart_smtp_mailbox_does_not_exist_total{job=\"mail/stalwart\"}[1h]))",
+         "legendFormat": "нет такого ящика",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(stalwart_smtp_rate_limit_exceeded_total{job=\"mail/stalwart\"}[1h]))",
+         "legendFormat": "превышен лимит",
+         "refId": "C",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(stalwart_smtp_relay_not_allowed_total{job=\"mail/stalwart\"}[1h]))",
+         "legendFormat": "релей запрещён",
+         "refId": "D",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "C"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#1baf7a"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "D"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eda100"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 11,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 6
+       }
+      },
+      {
+       "type": "row",
+       "title": "Спам и проверка отправителей",
+       "collapsed": false,
+       "id": 12,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 14
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "Принятые письма (в час)",
+       "description": "Письма, принятые Stalwart, по вердикту антиспама. Доля спама заметно выше обычного — проверить DNSBL и обучение фильтра.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(stalwart_message_ingest_ham_total{job=\"mail/stalwart\"}[1h]))",
+         "legendFormat": "обычные",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(stalwart_message_ingest_spam_total{job=\"mail/stalwart\"}[1h]))",
+         "legendFormat": "спам",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(stalwart_message_ingest_duplicate_total{job=\"mail/stalwart\"}[1h]))",
+         "legendFormat": "дубликаты",
+         "refId": "C",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "normal",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "C"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#1baf7a"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 13,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 15
+       }
+      },
+      {
+       "type": "bargauge",
+       "title": "SPF / DKIM / DMARC (сутки)",
+       "description": "Проверки писем отправителей за 24 часа. Провалы — единицы: спуфинг и мусор. Много провалов у легитимных писем (например, пересылка) — проверить DNS-записи SPF/DKIM самого домена.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "label_replace(sum(increase(stalwart_smtp_spf_from_pass_total{job=\"mail/stalwart\"}[24h])), \"k\", \"SPF успех\", \"\", \"\") or label_replace(sum(increase(stalwart_smtp_spf_from_fail_total{job=\"mail/stalwart\"}[24h])), \"k\", \"SPF провал\", \"\", \"\") or label_replace(sum(increase(stalwart_smtp_dkim_pass_total{job=\"mail/stalwart\"}[24h])), \"k\", \"DKIM успех\", \"\", \"\") or label_replace(sum(increase(stalwart_smtp_dkim_fail_total{job=\"mail/stalwart\"}[24h])), \"k\", \"DKIM провал\", \"\", \"\") or label_replace(sum(increase(stalwart_smtp_dmarc_pass_total{job=\"mail/stalwart\"}[24h])), \"k\", \"DMARC успех\", \"\", \"\") or label_replace(sum(increase(stalwart_smtp_dmarc_fail_total{job=\"mail/stalwart\"}[24h])), \"k\", \"DMARC провал\", \"\", \"\")",
+         "legendFormat": "{{k}}",
+         "refId": "A",
+         "editorMode": "code",
+         "instant": true,
+         "range": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "min": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "valueMode": "color",
+        "namePlacement": "auto",
+        "showUnfilled": true,
+        "minVizHeight": 16,
+        "minVizWidth": 8,
+        "sizing": "auto",
+        "legend": {
+         "showLegend": false
+        }
+       },
+       "transparent": false,
+       "id": 14,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 15
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Ошибки соединений (в час)",
+       "description": "Ошибки TLS при входящих соединениях (сканеры и старые клиенты — постоянный фон), таймауты и неудачный STARTTLS при исходящей доставке (на стороне чужих серверов).",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(stalwart_tls_handshake_error_total{job=\"mail/stalwart\"}[1h]))",
+         "legendFormat": "ошибки TLS-рукопожатия",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(stalwart_network_timeout_total{job=\"mail/stalwart\"}[1h]))",
+         "legendFormat": "сетевые таймауты",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(increase(stalwart_delivery_start_tls_error_total{job=\"mail/stalwart\"}[1h]))",
+         "legendFormat": "ошибки STARTTLS при отправке",
+         "refId": "C",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "C"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#1baf7a"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 15,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 15
+       }
+      },
+      {
+       "type": "row",
+       "title": "Хранилище (PostgreSQL stalwart-db)",
+       "collapsed": false,
+       "id": 16,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 23
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "Операции хранилища",
+       "description": "Обращения Stalwart к хранилищу в секунду: индексы/метаданные (data) и тела писем (blob). Растёт с активностью клиентов.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(stalwart_store_data_write_total{job=\"mail/stalwart\"}[$__rate_interval]))",
+         "legendFormat": "запись данных",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(stalwart_store_data_iterate_total{job=\"mail/stalwart\"}[$__rate_interval]))",
+         "legendFormat": "перебор данных",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(stalwart_store_blob_write_total{job=\"mail/stalwart\"}[$__rate_interval]))",
+         "legendFormat": "запись писем",
+         "refId": "C",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(rate(stalwart_store_blob_read_total{job=\"mail/stalwart\"}[$__rate_interval]))",
+         "legendFormat": "чтение писем",
+         "refId": "D",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "ops",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 2,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "C"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#1baf7a"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "D"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eda100"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 17,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 24
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Размер БД stalwart",
+       "description": "Размер базы с почтой (том 20 ГиБ). Растёт со временем; резкий скачок — массовая загрузка или залипшая очередь.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "cnpg_pg_database_size_bytes{namespace=\"mail\",datname=\"stalwart_v1\"}",
+         "legendFormat": "stalwart",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 1,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": false,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 18,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 24
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Соединения с БД",
+       "description": "Подключения к PostgreSQL по состояниям: idle — пул Stalwart (около 7), active — сам экспортёр. Десятки активных — БД не справляется.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum by (state)(cnpg_backends_total{namespace=\"mail\",datname=\"stalwart_v1\"})",
+         "legendFormat": "{{state}}",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 19,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 24
+       }
+      }
+     ]
+    }

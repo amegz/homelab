@@ -1,0 +1,49 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(kubectl get *)",
+      "Bash(kubectl describe *)",
+      "Bash(kubectl logs *)",
+      "Bash(kubectl top *)",
+      "Bash(kubectl events *)",
+      "Bash(kubectl api-resources *)",
+      "Bash(/scripts/vmq *)",
+      "Bash(jq *)",
+      "Bash(grep *)",
+      "Bash(head *)",
+      "Bash(tail *)",
+      "Bash(sort *)",
+      "Bash(uniq *)",
+      "Bash(wc *)",
+      "Bash(cut *)",
+      "Bash(date *)",
+      "Read(/work/**)",
+      "Grep",
+      "Glob"
+    ],
+    "deny": [
+      "Bash(kubectl * secret*)",
+      "Bash(kubectl exec *)",
+      "Bash(kubectl cp *)",
+      "Bash(kubectl port-forward *)",
+      "Bash(kubectl get * --raw*)",
+      "Bash(kubectl get --raw*)",
+      "Bash(env *)",
+      "Bash(jq -n *)",
+      "Bash(jq --null-input *)",
+      "Bash(jq *$ENV*)",
+      "Bash(printenv *)",
+      "Bash(curl *)",
+      "Bash(wget *)",
+      "Bash(* /proc*)",
+      "Bash(* /secrets*)",
+      "Bash(* /sys/*)",
+      "Read(/secrets/**)",
+      "Read(/proc/**)",
+      "WebFetch",
+      "WebSearch",
+      "Write",
+      "Edit"
+    ]
+  }
+}

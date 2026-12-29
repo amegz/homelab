@@ -1,0 +1,53 @@
+# Windows 11 в KubeVirt (шаблон): UEFI + Secure Boot + постоянный vTPM, диск и сеть virtio, драйверы virtio отдельным CD-диском.
+# Предпочтение windows.11.virtio (подсказки ОС: hyperv-оптимизации, часы, шина virtio, tablet-ввод) + тип u1.large (2 vCPU / 8 ГиБ; больше — u1.xlarge / u1.2xlarge).
+# vTPM и EFI-переменные постоянные (BitLocker/Windows Hello работают), состояние хранится в PVC на nas-local. Для другой Windows поменять preference: windows.10.virtio, windows.2k22.virtio, windows.2k25.virtio …
+#
+# Установка (образ Windows скачивает владелец: лицензия и ISO не мои):
+#   1) kubectl apply -f apps/kubevirt/vm-windows.yaml          # ВМка остановлена (Halted), создаются диск 80 ГиБ и пустой DataVolume win11-iso под ISO
+#   2) kubectl -n cdi port-forward svc/cdi-uploadproxy 18443:443 &
+#      virtctl image-upload dv win11-iso -n vms --no-create --image-path=/путь/Win11.iso --uploadproxy-url=https://127.0.0.1:18443 --insecure
+#   3) virtctl start -n vms win11     # VNC — в панели https://vms.example.com (или virtctl vnc -n vms win11); загрузка с ISO (bootOrder 1)
+#   4) В установщике на шаге выбора диска: «Загрузить драйвер» -> CD с virtio -> viostor\w11\amd64 (иначе диска не видно); сетевой драйвер NetKVM — оттуда же после установки
+#      (или один раз запустить virtio-win-gt-x64.msi с того CD). Без сети на этапе OOBE: Shift+F10 -> OOBE\BYPASSNRO.
+#   5) После установки убрать ISO: удалить том `iso` и диск `iso` из ВМки (kubectl edit), DataVolume win11-iso можно оставить для переустановки или удалить.
+# MAC интерфейса зафиксирован (иначе сеть в госте может пропасть после перезапуска). Сеть lan = домашняя сеть (мост br0); для изолированной: networkName vms/isolated.
+apiVersion: cdi.kubevirt.io/v1beta1
+kind: DataVolume
+metadata: {name: win11-iso, namespace: vms}
+spec:
+  source: {upload: {}}
+  storage:
+    storageClassName: nas-local
+    resources: {requests: {storage: 8Gi}}          # ISO Windows 11 ~6–7 ГиБ
+---
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata: {name: win11, namespace: vms}
+spec:
+  runStrategy: Halted
+  instancetype: {kind: VirtualMachineClusterInstancetype, name: u1.large}
+  preference: {kind: VirtualMachineClusterPreference, name: windows.11.virtio}
+  dataVolumeTemplates:
+    - metadata: {name: win11-root}
+      spec:
+        source: {blank: {}}
+        storage:
+          storageClassName: nas-local
+          resources: {requests: {storage: 80Gi}}
+  template:
+    spec:
+      domain:
+        # Состояние vTPM и EFI-переменных ПОСТОЯННОЕ (из preference windows.*): том состояния — на nas-local (vmStateStorageClass), PV типа local + kubelet extraMount, см. README.
+        devices:
+          disks:
+            - {name: root, disk: {}, bootOrder: 2}                  # шина virtio — из preference
+            - {name: iso, cdrom: {bus: sata}, bootOrder: 1}
+            - {name: virtio-drivers, cdrom: {bus: sata}}
+          interfaces:
+            - {name: lan, bridge: {}, macAddress: "02:00:00:00:00:06"}
+      networks:
+        - {name: lan, multus: {networkName: vms/lan}}
+      volumes:
+        - {name: root, dataVolume: {name: win11-root}}
+        - {name: iso, dataVolume: {name: win11-iso}}
+        - {name: virtio-drivers, containerDisk: {image: "quay.io/kubevirt/virtio-container-disk:v1.9.1"}}   # = KUBEVIRT_VERSION

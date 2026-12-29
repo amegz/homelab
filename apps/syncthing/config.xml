@@ -1,0 +1,14 @@
+<configuration version="37">
+    <!-- Пример-затравка: добавьте свои папки и устройства. -->
+    <gui enabled="true" tls="false">
+        <address>0.0.0.0:8384</address>
+        <insecureSkipHostcheck>true</insecureSkipHostcheck>
+        <insecureAdminAccess>true</insecureAdminAccess>
+    </gui>
+    <options>
+        <localAnnounceEnabled>false</localAnnounceEnabled>
+        <urAccepted>-1</urAccepted>
+        <autoUpgradeIntervalH>0</autoUpgradeIntervalH>
+        <crashReportingEnabled>false</crashReportingEnabled>
+    </options>
+</configuration>

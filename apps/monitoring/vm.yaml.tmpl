@@ -1,0 +1,70 @@
+# VictoriaMetrics: хранилище (VMSingle на nas-local) и два сборщика (VMAgent). ШАБЛОН: рендер lib/common.sh (cluster.env). Оператор: operators/victoria-metrics.
+# Всё на nas: если она недоступна, метрики не собираются (риск принят владельцем).
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMSingle
+metadata: {name: vm, namespace: monitoring}
+spec:
+  image: {tag: ${VM_VERSION}}
+  retentionPeriod: "${VM_RETENTION_MONTHS}"          # число без суффикса = месяцы
+  configReloaderExtraArgs: {enableTCP6: "true"}   # config-reloader оператора тоже по умолчанию только IPv4 (пробы 8435 иначе падают)
+  extraArgs: {enableTCP6: "true"}                    # ВАЖНО: по умолчанию VictoriaMetrics слушает и ходит ТОЛЬКО по IPv4, а адрес пода и ноды у нас IPv6 (пробы падали, цели нод не достать)
+  storage:
+    accessModes: [ReadWriteOnce]
+    storageClassName: nas-local
+    resources: {requests: {storage: ${VM_STORAGE_SIZE}}}
+  nodeSelector: {role: home}
+  tolerations: [{key: home, operator: Exists}]
+  resources:
+    requests: {cpu: 100m, memory: 512Mi}
+    limits: {memory: 2Gi}
+---
+# Основной сборщик: один Deployment на nas, собирает ВСЁ в кластере: kubelet/cAdvisor (VMNodeScrape), node-exporter, ServiceMonitor/PodMonitor приложений (оператор конвертирует их).
+# Что собирать, решают объекты в кластере. НЕ DaemonSet: режим daemonSetMode у VMAgent поддерживает только VMPodScrape (проверено на практике и в документации оператора).
+# Трафик nas -> kubelet (10250) и node-exporter (9100, TLS + токен) чужих нод идёт внутри сети кластера: Cilium отправляет его в туннель (`-> overlay ... cilium_vxlan`, VXLAN поверх WireGuard), а не по публичному адресу — проверено cilium-dbg monitor.
+# Firewall нод должен пускать только порты туннеля между нодами (udp/51871, udp/8472), как и для остального кластера.
+# Статические цели control plane (label scrape-agent) основной сборщик пропускает: они на localhost m и их берёт отдельный агент ниже.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMAgent
+metadata: {name: agent, namespace: monitoring}
+spec:
+  image: {tag: ${VM_VERSION}}
+  replicaCount: 1
+  selectAllByDefault: true
+  staticScrapeSelector:
+    matchExpressions: [{key: scrape-agent, operator: DoesNotExist}]
+  scrapeInterval: 30s
+  externalLabels: {cluster: homelab}
+  configReloaderExtraArgs: {enableTCP6: "true"}   # config-reloader оператора тоже по умолчанию только IPv4 (пробы 8435 иначе падают)
+  extraArgs: {enableTCP6: "true"}                    # IPv6 для приёма и для сбора (адреса нод и подов IPv6)
+  remoteWrite:
+  - url: http://vmsingle-vm.monitoring.svc:8429/api/v1/write
+  nodeSelector: {role: home}
+  tolerations: [{key: home, operator: Exists}]
+  resources:                         # 768Mi убивало по OOM (kubelet+cAdvisor+node-exporter+поды = десятки тысяч серий); на nas 64 ГБ памяти
+    requests: {cpu: 100m, memory: 512Mi}
+    limits: {memory: 2Gi}
+---
+# Агент control plane: Deployment на ноде m с hostNetwork, чтобы достать localhost-порты etcd, kube-scheduler, kube-controller-manager и kube-apiserver.
+# Так не нужно менять конфиг Talos (bind-address 0.0.0.0) и открывать эти порты наружу. Namespace monitoring-agents — privileged (hostNetwork).
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMAgent
+metadata: {name: cp, namespace: monitoring-agents}
+spec:
+  image: {tag: ${VM_VERSION}}
+  selectAllByDefault: false
+  staticScrapeSelector: {matchLabels: {scrape-agent: control-plane}}
+  staticScrapeNamespaceSelector: {}
+  scrapeInterval: 60s                # было 30s: скрейп apiserver (~125 тыс. серий) на 2 vCPU `m` усиливал просадки etcd/apiserver и рестарты leader election (02.11)
+  externalLabels: {cluster: homelab}
+  configReloaderExtraArgs: {enableTCP6: "true"}   # config-reloader оператора тоже по умолчанию только IPv4 (пробы 8435 иначе падают)
+  extraArgs: {enableTCP6: "true"}                    # IPv6 для приёма и для сбора (адреса нод и подов IPv6)
+  remoteWrite:
+  - url: http://vmsingle-vm.monitoring.svc:8429/api/v1/write
+  hostNetwork: true
+  dnsPolicy: ClusterFirstWithHostNet
+  updateStrategy: Recreate           # hostNetwork + фиксированный порт: новый под не встанет рядом со старым на той же ноде (rolling update зависает)
+  nodeSelector: {node-role.kubernetes.io/control-plane: ""}
+  tolerations: [{key: node-role.kubernetes.io/control-plane, operator: Exists}, {key: role, operator: Exists}]
+  resources:                         # один скрейп apiserver — ~125 тыс. серий до фильтра
+    requests: {cpu: 20m, memory: 96Mi}
+    limits: {memory: 384Mi}

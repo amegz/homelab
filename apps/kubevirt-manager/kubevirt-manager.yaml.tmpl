@@ -1,0 +1,61 @@
+# KubeVirt Manager ${KUBEVIRT_MANAGER_VERSION}: веб-интерфейс ВМок (nginx + Angular; к API кластера ходит под ServiceAccount, СВОЕЙ АВТОРИЗАЦИИ НЕТ).
+# Поэтому: только ClusterIP, CiliumNetworkPolicy пускает в под лишь oauth2-proxy, наружу — только через oauth2-proxy (oauth2-proxy.yaml.tmpl).
+# Как у остальных на nas: nodeSelector role=home + toleration home. Версия закреплена (в апстрим-манифесте `nightly`).
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: kubevirt-manager, namespace: kubevirt-manager, labels: {app: kubevirt-manager}}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: kubevirt-manager}}
+  template:
+    metadata: {labels: {app: kubevirt-manager}}
+    spec:
+      serviceAccountName: kubevirt-manager
+      nodeSelector: {role: home}
+      tolerations: [{key: home, operator: Exists}]
+      containers:
+        - name: kubevirtmgr
+          image: kubevirtmanager/kubevirt-manager:${KUBEVIRT_MANAGER_VERSION}
+          ports: [{name: http, containerPort: 8080}]
+          resources:
+            requests: {cpu: 20m, memory: 48Mi}
+            limits: {cpu: 500m, memory: 192Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsUser: 10000
+            runAsGroup: 30000
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: cache-volume, mountPath: /var/cache/nginx}
+            - {name: run-volume, mountPath: /var/run}
+            - {name: oauth-config, mountPath: /etc/nginx/oauth.d/}
+            - {name: auth-config, mountPath: /etc/nginx/auth.d/}
+            - {name: auth-secret, mountPath: /etc/nginx/secret.d/}
+            - {name: prometheus-config, mountPath: /etc/nginx/location.d/}
+      volumes:
+        - {name: cache-volume, emptyDir: {}}
+        - {name: run-volume, emptyDir: {}}
+        - {name: oauth-config, configMap: {name: oauth-config, optional: true}}
+        - {name: auth-config, configMap: {name: auth-config, optional: true}}
+        - {name: auth-secret, secret: {secretName: auth-secret, optional: true}}
+        - {name: prometheus-config, configMap: {name: prometheus-config, optional: true}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: kubevirt-manager, namespace: kubevirt-manager, labels: {app: kubevirt-manager}}
+spec:
+  type: ClusterIP
+  selector: {app: kubevirt-manager}
+  ports: [{name: http, port: 8080, targetPort: 8080}]
+---
+# Приложение без авторизации: пускаем в него только oauth2-proxy (kubelet-проверки и port-forward Cilium разрешает с хоста по умолчанию)
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata: {name: kubevirt-manager-only-proxy, namespace: kubevirt-manager}
+spec:
+  endpointSelector: {matchLabels: {app: kubevirt-manager}}
+  ingress:
+    - fromEndpoints: [{matchLabels: {app: oauth2-proxy}}]
+      toPorts: [{ports: [{port: "8080", protocol: TCP}]}]

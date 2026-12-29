@@ -1,0 +1,131 @@
+# Недельный отчёт о кластере (namespace cluster-report, нода nas). ШАБЛОН: рендер lib/common.sh (cluster.env).
+# Права агента — ТОЛЬКО чтение и без секретов: ClusterRole ниже перечисляет ресурсы явно (не `view`: он включает ConfigMap, а в них бывают конфиги с учётными данными).
+# Запись есть ровно одна: ConfigMap cluster-report-state (память — текст прошлого отчёта), и её делает скрипт run.sh, а агенту команды на запись запрещены в settings.json.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: cluster-report, namespace: cluster-report}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: cluster-report-reader}
+rules:
+- apiGroups: [""]
+  resources: [namespaces, nodes, pods, pods/log, services, endpoints, events, persistentvolumes, persistentvolumeclaims, resourcequotas]
+  verbs: [get, list, watch]
+- apiGroups: [apps]
+  resources: [deployments, statefulsets, daemonsets, replicasets]
+  verbs: [get, list, watch]
+- apiGroups: [batch]
+  resources: [jobs, cronjobs]
+  verbs: [get, list, watch]
+- apiGroups: [events.k8s.io]
+  resources: [events]
+  verbs: [get, list, watch]
+- apiGroups: [storage.k8s.io]
+  resources: [storageclasses, volumeattachments]
+  verbs: [get, list, watch]
+- apiGroups: [policy]
+  resources: [poddisruptionbudgets]
+  verbs: [get, list, watch]
+- apiGroups: [metrics.k8s.io]
+  resources: ["*"]
+  verbs: [get, list]
+- apiGroups: [longhorn.io, postgresql.cnpg.io, kubevirt.io, cdi.kubevirt.io, gateway.networking.k8s.io, operator.victoriametrics.com]
+  resources: ["*"]
+  verbs: [get, list, watch]
+- apiGroups: [cert-manager.io]
+  resources: [certificates, certificaterequests, issuers, clusterissuers]
+  verbs: [get, list, watch]
+- apiGroups: [cilium.io]
+  resources: [ciliumnodes, ciliumnetworkpolicies, ciliumclusterwidenetworkpolicies]
+  verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: cluster-report-reader}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: cluster-report-reader}
+subjects: [{kind: ServiceAccount, name: cluster-report, namespace: cluster-report}]
+---
+# память между неделями: ConfigMap создаёт install.sh, поду разрешено только читать и менять его (resourceNames)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: cluster-report-state, namespace: cluster-report}
+rules:
+- apiGroups: [""]
+  resources: [configmaps]
+  resourceNames: [cluster-report-state]
+  verbs: [get, patch, update]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: cluster-report-state, namespace: cluster-report}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: cluster-report-state}
+subjects: [{kind: ServiceAccount, name: cluster-report, namespace: cluster-report}]
+---
+# Исходящий трафик только туда, куда нужно: apiserver, VictoriaMetrics, DNS, Anthropic (запросы модели), Telegram (отправка).
+# Даже если инъекция в логах заставит агента что-то послать «наружу» — других адресов у пода нет. Входящих соединений под не принимает.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata: {name: cluster-report-egress, namespace: cluster-report}
+spec:
+  endpointSelector: {matchLabels: {app: cluster-report}}
+  egress:
+  - toEntities: [kube-apiserver, remote-node, host]
+    toPorts: [{ports: [{port: "6443", protocol: TCP}, {port: "443", protocol: TCP}]}]
+  - toEndpoints: [{matchLabels: {k8s:io.kubernetes.pod.namespace: monitoring, app.kubernetes.io/name: vmsingle}}]
+    toPorts: [{ports: [{port: "8429", protocol: TCP}]}]   # порт пода (Service 8428 — алиас на 8429; Cilium смотрит на порт после подмены)
+  - toEndpoints: [{matchLabels: {k8s:io.kubernetes.pod.namespace: kube-system, k8s-app: kube-dns}}]
+    toPorts:
+    - ports: [{port: "53", protocol: UDP}, {port: "53", protocol: TCP}]
+      rules: {dns: [{matchPattern: "*"}]}
+  - toFQDNs: [{matchName: api.anthropic.com}, {matchName: api.telegram.org}]
+    toPorts: [{ports: [{port: "443", protocol: TCP}]}]
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: cluster-report, namespace: cluster-report}
+spec:
+  schedule: "${CLUSTER_REPORT_SCHEDULE}"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600       # пропущенный из-за недоступности запуск догоняем в течение часа
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0                 # при сбое run.sh сам шлёт в Telegram «отчёт не получился»; повтор дал бы дубль
+      activeDeadlineSeconds: 900
+      template:
+        metadata: {labels: {app: cluster-report}}
+        spec:
+          restartPolicy: Never
+          serviceAccountName: cluster-report
+          imagePullSecrets: [{name: registry-pull}]   # проект homelab/cluster-report приватный: токен read_registry (README), создаёт владелец/установка вручную, в git не лежит
+          nodeSelector: {role: home}
+          tolerations: [{key: home, operator: Exists, effect: NoSchedule}]
+          securityContext: {runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001, seccompProfile: {type: RuntimeDefault}}
+          containers:
+          - name: report
+            image: ${CLUSTER_REPORT_IMAGE}
+            imagePullPolicy: IfNotPresent
+            command: ["/scripts/run.sh"]
+            env:
+            - {name: CLAUDE_CODE_OAUTH_TOKEN, valueFrom: {secretKeyRef: {name: claude-oauth, key: token}}}   # `claude setup-token` владельца; создаёт он сам (README)
+            - {name: REPORT_MODEL, value: "${CLUSTER_REPORT_MODEL}"}
+            - {name: REPORT_CHAT_ID, value: "${CLUSTER_REPORT_CHAT_ID}"}
+            securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+            volumeMounts:
+            - {name: scripts, mountPath: /scripts, readOnly: true}
+            - {name: telegram, mountPath: /secrets/telegram, readOnly: true}
+            - {name: work, mountPath: /work}
+            - {name: tmp, mountPath: /tmp}
+            resources:
+              requests: {cpu: 100m, memory: 512Mi}
+              limits: {memory: 1536Mi}
+          volumes:
+          - name: scripts
+            configMap: {name: cluster-report-scripts, defaultMode: 0555}
+          - name: telegram
+            secret: {secretName: telegram-bot, items: [{key: token, path: token}]}
+          - {name: work, emptyDir: {sizeLimit: 256Mi}}
+          - {name: tmp, emptyDir: {sizeLimit: 128Mi}}

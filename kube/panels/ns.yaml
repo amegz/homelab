@@ -1,0 +1,4 @@
+# Namespace для oauth2-proxy перед инфраструктурными веб-панелями (Longhorn UI, Hubble UI): сами панели остаются в своих namespace, сюда ходят только прокси.
+apiVersion: v1
+kind: Namespace
+metadata: {name: panels, labels: {app: panels}}

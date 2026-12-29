@@ -1,0 +1,42 @@
+# Control plane `m` (он же рабочая нода под почту, taint role=mail), Cilium вместо kube-proxy. Воркеры (n2 и др.) — talos/worker/.
+machine:
+  certSANs:                       # Talos API (apid); адреса ноды Talos добавляет в сертификат сам
+    - kube.example.com
+    - m.example.com
+---
+apiVersion: v1alpha1
+kind: KubeAPIServerConfig
+certExtraSANs:                    # адреса ноды Talos добавляет в сертификат сам
+  - kube.example.com
+  - m.example.com
+extraArgs:
+  # Диск ВМки делит гипервизор с чужой нагрузкой: etcd периодически отвечает 0.1-3 с, и проверка etcd в apiserver
+  # (по умолчанию таймаут 2 с) отдавала 500 на /livez и /readyz. Таймаут пробы kubelet — 15 с, поэтому 10 с безопасно.
+  etcd-healthcheck-timeout: 10s
+  etcd-readycheck-timeout: 10s
+---
+apiVersion: v1alpha1
+kind: KubeProxyConfig
+enabled: false                    # kubeProxyReplacement в cilium
+---
+# dual-stack: v6 pod/service-подсети из ULA (наружу через masquerade в Cilium)
+apiVersion: v1alpha1
+kind: KubeNetworkConfig
+podSubnets:
+  - 10.244.0.0/16
+  - fd00:10:244::/56
+serviceSubnets:
+  - 10.96.0.0/12
+  - fd00:10:96::/108
+---
+apiVersion: v1alpha1
+kind: KubeNodeConfig
+labels:
+  node-role.kubernetes.io/control-plane: ""
+  location: homelab
+  storage: VM
+  longhorn: "true"
+  role: mail
+# Нода под почту (+ control plane): taint role=mail. Инфраструктура терпит любой role (values компонентов), приложения почты — role=mail.
+taints:
+  role: mail:NoSchedule

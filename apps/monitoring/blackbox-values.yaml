@@ -1,0 +1,35 @@
+# prometheus-blackbox-exporter: проверки «снаружи» (HTTPS, TCP-порты почты, git-ssh, SFTP) и срок сертификатов. Живёт на n3 (role=git), а не на nas: смотрит на сервисы не из дома.
+# Цели — VMProbe в apps/monitoring/probes.yaml.tmpl. Метрики probe_success, probe_duration_seconds, probe_ssl_earliest_cert_expiry, probe_http_status_code.
+nodeSelector: {role: git}
+tolerations: [{key: role, operator: Equal, value: git, effect: NoSchedule}]
+resources:
+  requests: {cpu: 10m, memory: 24Mi}
+  limits: {memory: 96Mi}
+config:
+  modules:
+    http_ok:                           # SSO-панели отвечают 302 на GitLab, реестр — 401: «жив» = любой из этих кодов; редиректы не идём
+      prober: http
+      timeout: 10s
+      http:
+        valid_status_codes: [200, 301, 302, 307, 401, 403]
+        no_follow_redirects: true
+        preferred_ip_protocol: ip6
+        ip_protocol_fallback: true
+    tcp_connect:
+      prober: tcp
+      timeout: 10s
+      tcp: {preferred_ip_protocol: ip6, ip_protocol_fallback: true}
+    smtp_banner:                       # порт 25: сервер отдаёт баннер 220
+      prober: tcp
+      timeout: 15s
+      tcp:
+        preferred_ip_protocol: ip6
+        ip_protocol_fallback: true
+        query_response: [{expect: "^220 "}]
+    imap_banner:                       # порт 143: баннер * OK
+      prober: tcp
+      timeout: 15s
+      tcp:
+        preferred_ip_protocol: ip6
+        ip_protocol_fallback: true
+        query_response: [{expect: "^\\* OK"}]

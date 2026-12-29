@@ -1,0 +1,591 @@
+# Дашборды и алерты виртуализации (KubeVirt, CDI). Сгенерировано apps/kubevirt/dashboards.py — НЕ ПРАВИТЬ РУКАМИ.
+# Пересоздать: python3 -I apps/kubevirt/dashboards.py. Применяет apps/monitoring/dashboards.sh.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaAlertRuleGroup
+metadata:
+  name: kubevirt-alerts
+  namespace: kubevirt
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  folderUID: f-virt
+  interval: 1m
+  name: kubevirt-alerts
+  rules:
+  - uid: virt-api-down
+    title: 'KubeVirt: virt-api недоступен'
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'KubeVirt: virt-api не готов или пропал'
+      description: 'Без virt-api нельзя создавать/менять ВМки, не работают консоль и VNC; работающие ВМки продолжают жить. Что делать: kubectl -n kubevirt get pods -l kubevirt.io=virt-api; kubectl -n kubevirt logs deploy/virt-api; частая причина — рестарт из-за таймаутов etcd на m.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: &id001
+          type: prometheus
+          uid: victoriametrics
+        expr: (absent(kubevirt_virt_api_ready_status == 1)) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: virt-controller-down
+    title: 'KubeVirt: virt-controller недоступен'
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: 'KubeVirt: virt-controller не готов или пропал'
+      description: 'Без virt-controller ВМки не запускаются, не останавливаются и не мигрируют. Что делать: kubectl -n kubevirt get pods -l kubevirt.io=virt-controller; kubectl -n kubevirt logs deploy/virt-controller --previous (ищите «leaderelection lost» — тогда виноват etcd на m).'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (absent(kubevirt_virt_controller_ready_status == 1)) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: virt-handler-down
+    title: 'KubeVirt: virt-handler на nas не Ready'
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: 'KubeVirt: virt-handler на nas не Ready'
+      description: 'Без virt-handler ВМки на nas не управляются (старт, остановка, метрики). for=10m: nas иногда перезагружают планово. Что делать: kubectl -n kubevirt get ds virt-handler; kubectl -n kubevirt describe pod -l kubevirt.io=virt-handler; проверьте саму ноду nas (talosctl -n 192.0.2.10 health).'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (kube_daemonset_status_number_ready{exported_namespace="kubevirt",daemonset="virt-handler"} < kube_daemonset_status_desired_number_scheduled{exported_namespace="kubevirt",daemonset="virt-handler"} or absent(kubevirt_virt_handler_ready_status == 1)) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: virt-operator-down
+    title: 'KubeVirt: virt-operator недоступен'
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'KubeVirt: virt-operator не готов или пропал'
+      description: 'Оператор нужен для обновления и самолечения компонентов KubeVirt; на работающие ВМки не влияет. Что делать: kubectl -n kubevirt get pods -l kubevirt.io=virt-operator; kubectl -n kubevirt logs deploy/virt-operator.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (absent(kubevirt_virt_operator_ready_status == 1)) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: cdi-not-ready
+    title: 'CDI: не готов'
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: CDI не готов или пропал
+      description: 'Без CDI не импортируются и не клонируются диски (DataVolume зависнут). Что делать: kubectl -n cdi get pods; kubectl get cdi -o yaml (условия); kubectl -n cdi logs deploy/cdi-deployment.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (absent(kubevirt_cdi_cr_ready == 1)) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: vmi-stuck-starting
+    title: ВМ зависла при запуске
+    condition: C
+    for: 15m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: ВМ {{ $labels.exported_namespace }}/{{ $labels.name }} застряла в фазе {{ $labels.phase }}
+      description: 'VMI не доходит до Running больше 15 минут. Что делать: kubectl -n <ns> describe vmi <имя> (события); kubectl -n <ns> get pod -l kubevirt.io=virt-launcher; частые причины — нет ресурсов на nas, PVC не привязан, нет KVM/типа u1/o1.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (kubevirt_vmi_info{phase=~"pending|scheduling|scheduled"} == 1) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: vm-running-not-ready
+    title: ВМ в Running, но не Ready
+    condition: C
+    for: 15m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: ВМ в {{ $labels.exported_namespace }} не Ready (под {{ $labels.exported_pod }})
+      description: 'Под virt-launcher работает, но ВМка не отвечает как готовая (гость завис, не стартует ОС или не отвечает гостевой агент). Что делать: virtctl console / VNC в панели vms.example.com; kubectl -n <ns> get vmi; перезапуск — virtctl restart <ВМ>.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (kube_pod_status_ready{exported_pod=~"virt-launcher-.*",condition="false"} == 1 and on(exported_namespace,exported_pod) kube_pod_status_phase{phase="Running"} == 1) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: vm-error-status
+    title: ВМ в состоянии ошибки
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: ВМ {{ $labels.exported_namespace }}/{{ $labels.name }} в ошибке (статус {{ $labels.status }}{{ $labels.phase }})
+      description: 'ВМка в ошибочном статусе (ErrorUnschedulable, CrashLoopBackOff, DataVolumeError…) или VMI упала (failed). Что делать: kubectl -n <ns> get vm <имя> -o yaml (status.conditions); kubectl -n <ns> describe vmi <имя>.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (kubevirt_vm_info{status_group="error"} == 1 or kubevirt_vmi_info{phase="failed"} == 1) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: vmi-migration-failed
+    title: Миграция ВМ не удалась
+    condition: C
+    for: 1m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: Не удалась миграция ВМ {{ $labels.exported_namespace }}/{{ $labels.name }}
+      description: 'Живая миграция завершилась ошибкой (метрика появляется только после первой миграции). Что делать: kubectl -n <ns> get vmim; kubectl -n <ns> describe vmim <имя>; в кластере одна нода с KVM и диски RWO — миграция обычно невозможна.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (kubevirt_vmi_migration_failed == 1) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: cdi-import-failed
+    title: 'CDI: импорт диска падает'
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'CDI: сбои импорта диска ({{ $labels.exported_pod }}{{ $labels.controller }})'
+      description: 'Importer-под перезапускается/упал или контроллер импорта CDI сыплет ошибками. Что делать: kubectl -n <ns> get dv,pods | grep importer; kubectl -n <ns> logs <importer-под>; kubectl -n cdi logs deploy/cdi-deployment; проверьте URL образа и место в StorageClass.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (increase(kube_pod_container_status_restarts_total{exported_pod=~"importer-.*"}[30m]) > 2 or kube_pod_status_phase{exported_pod=~"importer-.*",phase="Failed"} == 1 or sum by (controller)(increase(controller_runtime_reconcile_errors_total{job="cdi-prometheus-metrics",controller=~".*import.*"}[15m])) > 5) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: cdi-import-stuck
+    title: 'CDI: импорт диска завис'
+    condition: C
+    for: 30m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'CDI: importer {{ $labels.exported_pod }} завис (Pending или идёт больше 3 часов)'
+      description: 'Под импорта не стартует (нет PVC/ресурсов) или копирует подозрительно долго. Что делать: kubectl -n <ns> describe pod <importer-под>; kubectl -n <ns> get dv; проверьте PVC и скорость источника.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (kube_pod_status_phase{exported_pod=~"importer-.*",phase="Pending"} == 1 or (time() - kube_pod_start_time{exported_pod=~"importer-.*"}) > 10800) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  resyncPeriod: 30m

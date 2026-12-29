@@ -1,0 +1,11 @@
+# GUI Syncthing снаружи: https://${SYNCTHING_FQDN} (слушатель https-sync и сертификат syncthing-example-com — kube/gateway/gateway.yaml). Gateway -> oauth2-proxy (вход GitLab, группа homelab) -> Syncthing :8384.
+# Таймаут запроса выключен (0s): GUI держит долгие запросы событий (/rest/events).
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: syncthing, namespace: syncthing}
+spec:
+  parentRefs: [{name: public, namespace: gateway, sectionName: https-sync}]
+  hostnames: [${SYNCTHING_FQDN}]
+  rules:
+  - timeouts: {request: 0s}
+    backendRefs: [{name: oauth2-proxy, port: 4180}]

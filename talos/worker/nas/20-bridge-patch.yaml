@@ -1,0 +1,31 @@
+# Патч живого конфига ноды nas: адреса и маршруты переезжают с порта net0 на мост br0 (для ВМок KubeVirt в LAN, сеть `lan`).
+# MAC моста = MAC физкарты (тот же link-local fe80::1, привязки по MAC на роутере не ломаются).
+# ТРЕБУЕТ вместе с собой (иначе hostPort Plex по LAN ломается: RST; найдено 31.10):
+#   1) sysctl net.bridge.bridge-nf-call-* = 0 (ниже, этот же файл): кадры моста не должны идти через iptables/conntrack хоста;
+#   2) kube/cilium/nas-devices.yaml (CiliumNodeConfig devices=br0) + РЕСТАРТ агента Cilium на nas (мост автоопределение не выбирает).
+# Применять только скриптом lab/nas/br0/apply-real.sh (try + проверки + подтверждение + откат при провале).
+apiVersion: v1alpha1
+kind: LinkConfig
+name: net0
+$patch: delete
+---
+apiVersion: v1alpha1
+kind: BridgeConfig
+name: br0
+links:
+  - net0
+hardwareAddr: 02:00:00:00:00:0b
+stp:
+  enabled: false
+addresses:
+  - address: 2001:db8:1:1::5/64
+  - address: 192.0.2.10/24
+routes:
+  - gateway: fe80::1
+  - gateway: 192.0.2.1
+---
+machine:
+  sysctls:
+    net.bridge.bridge-nf-call-iptables: "0"
+    net.bridge.bridge-nf-call-ip6tables: "0"
+    net.bridge.bridge-nf-call-arptables: "0"

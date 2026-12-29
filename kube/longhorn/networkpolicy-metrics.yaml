@@ -1,0 +1,10 @@
+# Метрики Longhorn для VictoriaMetrics (apps/monitoring): политика longhorn-manager из чарта пускает на порт 9500 только компоненты Longhorn,
+# поэтому сборщику (vmagent в namespace monitoring) нужно своё разрешение. Политики складываются, политику чарта не трогаем.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata: {name: longhorn-manager-metrics, namespace: longhorn-system}
+spec:
+  endpointSelector: {matchLabels: {app: longhorn-manager}}
+  ingress:
+  - fromEndpoints: [{matchLabels: {k8s:io.kubernetes.pod.namespace: monitoring, app.kubernetes.io/name: vmagent}}]
+    toPorts: [{ports: [{port: "9500", protocol: TCP}]}]

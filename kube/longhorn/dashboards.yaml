@@ -1,0 +1,1921 @@
+# Дашборд «Longhorn» (longhorn-overview), папка Grafana f-storage.
+# Сгенерировано kube/longhorn/dashboards.py — НЕ ПРАВИТЬ РУКАМИ, править генератор и запускать: python3 -I kube/longhorn/dashboards.py
+# Применяет apps/monitoring/dashboards.sh.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: longhorn-overview
+  namespace: longhorn-system
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  folderUID: f-storage
+  resyncPeriod: 30m
+  json: |-
+    {
+     "uid": "longhorn-overview",
+     "title": "Longhorn",
+     "description": "Блочное хранилище Longhorn на m и n3: здоровье томов и узлов, ёмкость дисков, реплики, нагрузка. Источник: longhorn-manager (job longhorn-backend). Тома с одной репликой на ноде пода (strict-local).",
+     "tags": [
+      "storage",
+      "longhorn"
+     ],
+     "timezone": "browser",
+     "schemaVersion": 39,
+     "version": 1,
+     "editable": true,
+     "graphTooltip": 1,
+     "refresh": "1m",
+     "time": {
+      "from": "now-6h",
+      "to": "now"
+     },
+     "timepicker": {
+      "refresh_intervals": [
+       "30s",
+       "1m",
+       "5m",
+       "15m",
+       "1h"
+      ]
+     },
+     "templating": {
+      "list": [
+       {
+        "name": "node",
+        "label": "Узел",
+        "type": "query",
+        "datasource": {
+         "type": "prometheus",
+         "uid": "victoriametrics"
+        },
+        "query": {
+         "query": "label_values(longhorn_node_status, node)",
+         "qryType": 1,
+         "refId": "var-node"
+        },
+        "definition": "label_values(longhorn_node_status, node)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "regex": "",
+        "current": {
+         "selected": true,
+         "text": "All",
+         "value": "$__all"
+        },
+        "allValue": ".*"
+       },
+       {
+        "name": "pvc",
+        "label": "Том (PVC)",
+        "type": "query",
+        "datasource": {
+         "type": "prometheus",
+         "uid": "victoriametrics"
+        },
+        "query": {
+         "query": "label_values(longhorn_volume_robustness, pvc)",
+         "qryType": 1,
+         "refId": "var-pvc"
+        },
+        "definition": "label_values(longhorn_volume_robustness, pvc)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "regex": "",
+        "current": {
+         "selected": true,
+         "text": "All",
+         "value": "$__all"
+        },
+        "allValue": ".*"
+       }
+      ]
+     },
+     "annotations": {
+      "list": []
+     },
+     "links": [],
+     "panels": [
+      {
+       "type": "row",
+       "title": "Сводка",
+       "collapsed": false,
+       "id": 1,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+       },
+       "panels": []
+      },
+      {
+       "type": "stat",
+       "title": "Узлы Longhorn",
+       "description": "Готовность узлов (condition ready): если хотя бы один узел не готов — тома на нём недоступны. Плановые перезагрузки nas/n3 могут давать кратковременный сбой.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "min(longhorn_node_status{condition=\"ready\"})",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [
+          {
+           "type": "value",
+           "options": {
+            "0": {
+             "text": "ЕСТЬ НЕ ГОТОВЫЕ",
+             "color": "#d03b3b",
+             "index": 0
+            },
+            "1": {
+             "text": "ВСЕ ГОТОВЫ",
+             "color": "#0ca30c",
+             "index": 1
+            }
+           }
+          }
+         ],
+         "color": {
+          "mode": "fixed",
+          "fixedColor": "#2a78d6"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+         "valueSize": 24
+        }
+       },
+       "transparent": false,
+       "id": 2,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Диски Longhorn",
+       "description": "Готовность дисков Longhorn (/var/mnt/longhorn на узлах). Неготовый диск не принимает реплики.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "min(longhorn_disk_status{condition=\"ready\"})",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [
+          {
+           "type": "value",
+           "options": {
+            "0": {
+             "text": "ЕСТЬ НЕ ГОТОВЫЕ",
+             "color": "#d03b3b",
+             "index": 0
+            },
+            "1": {
+             "text": "ВСЕ ГОТОВЫ",
+             "color": "#0ca30c",
+             "index": 1
+            }
+           }
+          }
+         ],
+         "color": {
+          "mode": "fixed",
+          "fixedColor": "#2a78d6"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+         "valueSize": 24
+        }
+       },
+       "transparent": false,
+       "id": 3,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Здоровые тома",
+       "description": "Число томов в состоянии healthy (все реплики работают). Должно совпадать с числом томов.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(longhorn_volume_robustness{state=\"healthy\"})",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [],
+         "color": {
+          "mode": "fixed",
+          "fixedColor": "#0ca30c"
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 4,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Тома с проблемой",
+       "description": "Тома degraded (потеряна реплика) или faulted (данные недоступны). Ноль — норма; при одной реплике на том degraded означает, что реплика пересоздаётся.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(longhorn_volume_robustness{state=~\"degraded|faulted\"})",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#0ca30c",
+            "value": null
+           },
+           {
+            "color": "#d03b3b",
+            "value": 1
+           }
+          ]
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 5,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Диск: занято, макс.",
+       "description": "Самый заполненный диск Longhorn (занято всеми, включая не-Longhorn данные раздела). Алерты: warning при свободном < 20%, critical при < 10%.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "100 * max(longhorn_node_storage_usage_bytes / longhorn_node_storage_capacity_bytes)",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percent",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#0ca30c",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 80
+           },
+           {
+            "color": "#d03b3b",
+            "value": 90
+           }
+          ]
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 6,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 1
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Запланировано, макс.",
+       "description": "Сколько места на узле уже «обещано» размерами томов относительно доступного Longhorn (ёмкость минус резерв). Ближе к 100% — новый том на этот узел не запланируется, даже если физически место есть.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "100 * max(longhorn_node_storage_scheduled_bytes / (longhorn_node_storage_capacity_bytes - longhorn_node_storage_reservation_bytes))",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percent",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#0ca30c",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 80
+           },
+           {
+            "color": "#ec835a",
+            "value": 90
+           },
+           {
+            "color": "#d03b3b",
+            "value": 97
+           }
+          ]
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+       },
+       "transparent": false,
+       "id": 7,
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 1
+       }
+      },
+      {
+       "type": "row",
+       "title": "Тома и реплики",
+       "collapsed": false,
+       "id": 8,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 5
+       },
+       "panels": []
+      },
+      {
+       "type": "state-timeline",
+       "title": "Состояние томов",
+       "description": "Здоровье каждого тома во времени. Красная полоса — том degraded/faulted/unknown (unknown бывает у отсоединённого тома).",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "longhorn_volume_robustness{state=\"healthy\",pvc=~\"$pvc\"}",
+         "legendFormat": "{{pvc}}",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [
+          {
+           "type": "value",
+           "options": {
+            "0": {
+             "text": "ПРОБЛЕМА",
+             "color": "#d03b3b",
+             "index": 0
+            },
+            "1": {
+             "text": "healthy",
+             "color": "#0ca30c",
+             "index": 1
+            }
+           }
+          }
+         ],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#d03b3b",
+            "value": null
+           },
+           {
+            "color": "#0ca30c",
+            "value": 1
+           }
+          ]
+         },
+         "custom": {
+          "fillOpacity": 85,
+          "lineWidth": 0,
+          "insertNulls": false,
+          "spanNulls": false
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "mergeValues": true,
+        "showValue": "never",
+        "alignValue": "center",
+        "rowHeight": 0.85,
+        "legend": {
+         "showLegend": false,
+         "displayMode": "list",
+         "placement": "bottom"
+        },
+        "tooltip": {
+         "mode": "single",
+         "sort": "none"
+        }
+       },
+       "transparent": false,
+       "id": 9,
+       "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 6
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Реплики по режимам",
+       "description": "Реплики по режимам движка: RW — нормально, WO — перестраивается (ребилд), ERR — отказавшая. WO дольше часа и любые ERR — повод смотреть Longhorn UI (longhorn.example.com).",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "count(longhorn_engine_replica_mode{mode=\"RW\"} == 1) or vector(0)",
+         "legendFormat": "RW — работают",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "count(longhorn_engine_replica_mode{mode=\"WO\"} == 1) or vector(0)",
+         "legendFormat": "WO — идёт ребилд",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "count(longhorn_engine_replica_mode{mode=\"ERR\"} == 1) or vector(0)",
+         "legendFormat": "ERR — ошибка",
+         "refId": "C",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "min": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 10,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "C"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#1baf7a"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 10,
+       "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 6
+       }
+      },
+      {
+       "type": "bargauge",
+       "title": "Заполнение ФС томов",
+       "description": "Занятость файловой системы внутри тома (по данным kubelet). Выше 90% — расширить PVC (Longhorn умеет online-расширение) или почистить данные.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max by (persistentvolumeclaim)(kubelet_volume_stats_used_bytes) / max by (persistentvolumeclaim)(kubelet_volume_stats_capacity_bytes) and on (persistentvolumeclaim) label_replace(max by (pvc)(longhorn_volume_capacity_bytes{pvc=~\"$pvc\"}), \"persistentvolumeclaim\", \"$1\", \"pvc\", \"(.*)\")",
+         "legendFormat": "{{persistentvolumeclaim}}",
+         "refId": "A",
+         "editorMode": "code",
+         "instant": true,
+         "range": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#0ca30c",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 0.7
+           },
+           {
+            "color": "#d03b3b",
+            "value": 0.9
+           }
+          ]
+         },
+         "decimals": 0,
+         "min": 0,
+         "max": 1
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "valueMode": "color",
+        "namePlacement": "auto",
+        "showUnfilled": true,
+        "minVizHeight": 16,
+        "minVizWidth": 8,
+        "sizing": "auto",
+        "legend": {
+         "showLegend": false
+        }
+       },
+       "transparent": false,
+       "id": 11,
+       "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 6
+       }
+      },
+      {
+       "type": "row",
+       "title": "Ёмкость дисков",
+       "collapsed": false,
+       "id": 12,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 13
+       },
+       "panels": []
+      },
+      {
+       "type": "bargauge",
+       "title": "Занято на диске узла",
+       "description": "Доля занятого места на диске Longhorn узла (раздел /var/mnt/longhorn). Свыше 80% — warning, свыше 90% — critical; Longhorn при нехватке места перестаёт создавать реплики.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "100 * longhorn_node_storage_usage_bytes{node=~\"$node\"} / longhorn_node_storage_capacity_bytes{node=~\"$node\"}",
+         "legendFormat": "{{node}}",
+         "refId": "A",
+         "editorMode": "code",
+         "instant": true,
+         "range": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percent",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "#0ca30c",
+            "value": null
+           },
+           {
+            "color": "#fab219",
+            "value": 80
+           },
+           {
+            "color": "#d03b3b",
+            "value": 90
+           }
+          ]
+         },
+         "decimals": 0,
+         "min": 0,
+         "max": 100
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "valueMode": "color",
+        "namePlacement": "auto",
+        "showUnfilled": true,
+        "minVizHeight": 16,
+        "minVizWidth": 8,
+        "sizing": "auto",
+        "legend": {
+         "showLegend": false
+        }
+       },
+       "transparent": false,
+       "id": 13,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 14
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Диск: занято, запланировано, доступно",
+       "description": "Три уровня на каждом узле: фактически занято, запланировано размерами томов (тонкое выделение) и предел, доступный Longhorn (ёмкость минус резерв). Запланированное не должно упираться в предел.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "longhorn_node_storage_usage_bytes{node=~\"$node\"}",
+         "legendFormat": "{{node}}: занято",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "longhorn_node_storage_scheduled_bytes{node=~\"$node\"}",
+         "legendFormat": "{{node}}: запланировано томами",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "longhorn_node_storage_capacity_bytes{node=~\"$node\"} - longhorn_node_storage_reservation_bytes{node=~\"$node\"}",
+         "legendFormat": "{{node}}: доступно для томов",
+         "refId": "C",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "min": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 6,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 14,
+       "gridPos": {
+        "h": 8,
+        "w": 16,
+        "x": 8,
+        "y": 14
+       }
+      },
+      {
+       "type": "row",
+       "title": "Нагрузка томов",
+       "collapsed": false,
+       "id": 15,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 22
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "IOPS",
+       "description": "Операции чтения + записи в секунду по томам. Основной потребитель — база PostgreSQL почты и GitLab; постоянно высокий IOPS без причины — повод посмотреть приложение.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum by (pvc)(longhorn_volume_read_iops{pvc=~\"$pvc\"}) + sum by (pvc)(longhorn_volume_write_iops{pvc=~\"$pvc\"})",
+         "legendFormat": "{{pvc}}",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "iops",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "min": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "normal",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "mean",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 16,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 23
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Пропускная способность",
+       "description": "Суммарная скорость чтения и записи выбранных томов. Всплески записи — резервные копии, обновления, импорт.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(longhorn_volume_read_throughput{pvc=~\"$pvc\"})",
+         "legendFormat": "Чтение",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "sum(longhorn_volume_write_throughput{pvc=~\"$pvc\"})",
+         "legendFormat": "Запись",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "Bps",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "min": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 17,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 23
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Латентность",
+       "description": "Задержка операций тома (Longhorn отдаёт наносекунды). Для NVMe на той же ноде обычно единицы миллисекунд; десятки мс на запись — диск перегружен. Нулевая задержка при нулевой нагрузке — норма.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max(longhorn_volume_read_latency{pvc=~\"$pvc\"})",
+         "legendFormat": "Чтение (макс. по томам)",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max(longhorn_volume_write_latency{pvc=~\"$pvc\"})",
+         "legendFormat": "Запись (макс. по томам)",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "ns",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "min": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "A"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#2a78d6"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#eb6834"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "list",
+         "placement": "bottom",
+         "calcs": []
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 18,
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 23
+       }
+      },
+      {
+       "type": "row",
+       "title": "Ресурсы Longhorn",
+       "collapsed": false,
+       "id": 19,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 31
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "CPU компонентов",
+       "description": "Потребление CPU instance-manager (движки/реплики) и longhorn-manager в милли-ядрах. На узле m ресурсов мало: рост instance-manager значит рост нагрузки на диск.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "longhorn_instance_manager_cpu_usage_millicpu{node=~\"$node\"}",
+         "legendFormat": "{{node}}: instance-manager",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "longhorn_manager_cpu_usage_millicpu{node=~\"$node\"}",
+         "legendFormat": "{{node}}: manager",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "suffix: мCPU",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0,
+         "min": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 20,
+       "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 32
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Память компонентов",
+       "description": "Память instance-manager и longhorn-manager. Растущая без остановки — утечка или лишние снимки.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "longhorn_instance_manager_memory_usage_bytes{node=~\"$node\"}",
+         "legendFormat": "{{node}}: instance-manager",
+         "refId": "A",
+         "editorMode": "code",
+         "range": true
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "longhorn_manager_memory_usage_bytes{node=~\"$node\"}",
+         "legendFormat": "{{node}}: manager",
+         "refId": "B",
+         "editorMode": "code",
+         "range": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "mappings": [],
+         "color": {
+          "mode": "palette-classic"
+         },
+         "min": 0,
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 14,
+          "gradientMode": "opacity",
+          "showPoints": "never",
+          "spanNulls": 300000,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "axisBorderShow": false,
+          "axisPlacement": "auto",
+          "barAlignment": 0,
+          "pointSize": 5,
+          "scaleDistribution": {
+           "type": "linear"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "showLegend": true,
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "transparent": false,
+       "id": 21,
+       "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 32
+       }
+      },
+      {
+       "type": "row",
+       "title": "Тома подробно",
+       "collapsed": false,
+       "id": 22,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 39
+       },
+       "panels": []
+      },
+      {
+       "type": "table",
+       "title": "Тома",
+       "description": "Каждый том: узел, здоровье, номинальный размер, фактически занято на диске (тонкое выделение, со снимками), число реплик (по замыслу 1, strict-local) и текущие IOPS.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max by (volume, pvc, node)(longhorn_volume_robustness{state=\"healthy\",pvc=~\"$pvc\",node=~\"$node\"})",
+         "legendFormat": "",
+         "refId": "A",
+         "editorMode": "code",
+         "instant": true,
+         "range": false,
+         "format": "table"
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max by (volume, pvc, node)(longhorn_volume_capacity_bytes{pvc=~\"$pvc\",node=~\"$node\"})",
+         "legendFormat": "",
+         "refId": "B",
+         "editorMode": "code",
+         "instant": true,
+         "range": false,
+         "format": "table"
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max by (volume, pvc, node)(longhorn_volume_actual_size_bytes{pvc=~\"$pvc\",node=~\"$node\"})",
+         "legendFormat": "",
+         "refId": "C",
+         "editorMode": "code",
+         "instant": true,
+         "range": false,
+         "format": "table"
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "count by (volume)(longhorn_replica_info) * on(volume) group_left(pvc, node) (max by (volume, pvc, node)(longhorn_volume_capacity_bytes{pvc=~\"$pvc\",node=~\"$node\"}) * 0 + 1)",
+         "legendFormat": "",
+         "refId": "D",
+         "editorMode": "code",
+         "instant": true,
+         "range": false,
+         "format": "table"
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max by (volume, pvc, node)(longhorn_volume_read_iops{pvc=~\"$pvc\",node=~\"$node\"})",
+         "legendFormat": "",
+         "refId": "E",
+         "editorMode": "code",
+         "instant": true,
+         "range": false,
+         "format": "table"
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+         },
+         "expr": "max by (volume, pvc, node)(longhorn_volume_write_iops{pvc=~\"$pvc\",node=~\"$node\"})",
+         "legendFormat": "",
+         "refId": "F",
+         "editorMode": "code",
+         "instant": true,
+         "range": false,
+         "format": "table"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "custom": {
+          "align": "auto",
+          "cellOptions": {
+           "type": "auto"
+          },
+          "inspect": false
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Здоровье"
+          },
+          "properties": [
+           {
+            "id": "thresholds",
+            "value": {
+             "mode": "absolute",
+             "steps": [
+              {
+               "color": "#d03b3b",
+               "value": null
+              },
+              {
+               "color": "#0ca30c",
+               "value": 1
+              }
+             ]
+            }
+           },
+           {
+            "id": "color",
+            "value": {
+             "mode": "thresholds"
+            }
+           },
+           {
+            "id": "custom.cellOptions",
+            "value": {
+             "type": "color-background",
+             "mode": "basic"
+            }
+           },
+           {
+            "id": "mappings",
+            "value": [
+             {
+              "type": "value",
+              "options": {
+               "1": {
+                "text": "healthy",
+                "color": "#0ca30c",
+                "index": 0
+               },
+               "0": {
+                "text": "ПРОБЛЕМА",
+                "color": "#d03b3b",
+                "index": 1
+               }
+              }
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Размер"
+          },
+          "properties": [
+           {
+            "id": "unit",
+            "value": "bytes"
+           },
+           {
+            "id": "decimals",
+            "value": 1
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "На диске"
+          },
+          "properties": [
+           {
+            "id": "unit",
+            "value": "bytes"
+           },
+           {
+            "id": "decimals",
+            "value": 1
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Реплик"
+          },
+          "properties": [
+           {
+            "id": "unit",
+            "value": "none"
+           },
+           {
+            "id": "decimals",
+            "value": 0
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "IOPS чтение"
+          },
+          "properties": [
+           {
+            "id": "unit",
+            "value": "iops"
+           },
+           {
+            "id": "decimals",
+            "value": 0
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "IOPS запись"
+          },
+          "properties": [
+           {
+            "id": "unit",
+            "value": "iops"
+           },
+           {
+            "id": "decimals",
+            "value": 0
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+         "show": false
+        },
+        "sortBy": [
+         {
+          "displayName": "Том",
+          "desc": false
+         }
+        ]
+       },
+       "transparent": false,
+       "transformations": [
+        {
+         "id": "merge",
+         "options": {}
+        },
+        {
+         "id": "organize",
+         "options": {
+          "excludeByName": {
+           "Time": true,
+           "__name__": true,
+           "cluster": true,
+           "container": true,
+           "endpoint": true,
+           "instance": true,
+           "job": true,
+           "namespace": true,
+           "pod": true,
+           "prometheus": true,
+           "service": true,
+           "volume": true
+          },
+          "indexByName": {
+           "pvc": 0,
+           "node": 1,
+           "Value #A": 2,
+           "Value #B": 3,
+           "Value #C": 4,
+           "Value #D": 5,
+           "Value #E": 6,
+           "Value #F": 7
+          },
+          "renameByName": {
+           "pvc": "Том",
+           "node": "Узел",
+           "Value #A": "Здоровье",
+           "Value #B": "Размер",
+           "Value #C": "На диске",
+           "Value #D": "Реплик",
+           "Value #E": "IOPS чтение",
+           "Value #F": "IOPS запись"
+          }
+         }
+        }
+       ],
+       "id": 23,
+       "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 40
+       }
+      }
+     ]
+    }

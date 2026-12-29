@@ -1,0 +1,16 @@
+# kube-rbac-proxy перед node-exporter пускает только тех, у кого есть право get на «сервис» node-exporter (resourceAttributes в его конфиге).
+# Выдаём это право сервисному аккаунту основного сборщика (VMAgent agent -> ServiceAccount vmagent-agent). Больше node-exporter никто не прочтёт.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: node-exporter-scrape, namespace: monitoring-agents}
+rules:
+- apiGroups: [""]
+  resources: ["services/node-exporter-prometheus-node-exporter"]
+  resourceNames: ["node-exporter-prometheus-node-exporter"]
+  verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: node-exporter-scrape, namespace: monitoring-agents}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: node-exporter-scrape}
+subjects: [{kind: ServiceAccount, name: vmagent-agent, namespace: monitoring}]

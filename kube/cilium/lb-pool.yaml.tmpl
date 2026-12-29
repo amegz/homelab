@@ -1,0 +1,30 @@
+# ШАБЛОН (рендер: kube/cilium/install.sh -> talos/_out*/rendered/lb-pool.yaml). Пул из собственных адресов ноды. Сервисы type=LoadBalancer делят адрес по sharing-key:
+#   metadata.annotations:
+#     lbipam.cilium.io/sharing-key: public          # общий ключ => один IP на несколько сервисов (порты не должны пересекаться)
+#     lbipam.cilium.io/sharing-cross-namespace: "*"  # если сервисы в разных namespace
+# У Gateway аннотации задаются в spec.infrastructure.annotations.
+# Для почты: externalTrafficPolicy: Local, чтобы сохранялся IP клиента.
+apiVersion: cilium.io/v2
+kind: CiliumLoadBalancerIPPool
+metadata:
+  name: public
+spec:
+  blocks:
+    - cidr: ${NODE_V4}/32
+    - cidr: ${NODE_V6}/128
+---
+# Пул ноды под GitLab (role=git, n3). Отдаётся ТОЛЬКО сервисам с меткой example.com/pool=git и явным адресом:
+#   metadata.labels:      example.com/pool: git
+#   metadata.annotations: lbipam.cilium.io/ips: "${GIT_V4},${GIT_V6}"
+# externalTrafficPolicy: Local, под должен работать на этой же ноде (nodeSelector role=git).
+# HTTP(S) для GitLab отдельного LB не требует: Envoy Gateway слушает 80/443 на hostNetwork на всех нодах, адрес решает DNS.
+apiVersion: cilium.io/v2
+kind: CiliumLoadBalancerIPPool
+metadata:
+  name: git
+spec:
+  serviceSelector:
+    matchLabels: {example.com/pool: git}
+  blocks:
+    - cidr: ${GIT_V4}/32
+    - cidr: ${GIT_V6}/128

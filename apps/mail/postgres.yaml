@@ -1,0 +1,44 @@
+# PostgreSQL для Stalwart (метаданные, индексы). Оператор: cnpg/values.yaml.
+# Один инстанс на томе longhorn (20Gi: письма хранятся в PostgreSQL, ~2.4 GB почты в Carbonio) (1 реплика, strict-local). Вторая нода -> instances: 2 + synchronous/async реплика.
+# Подключение из пода: секрет stalwart-db-app (user/password/host/dbname/uri), сервис stalwart-db-rw.mail.svc:5432.
+
+apiVersion: v1
+kind: Namespace
+metadata: {name: mail}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata: {name: stalwart-db, namespace: mail}
+spec:
+  instances: 1
+  affinity:                      # почтовая нода: taint role=mail
+    nodeSelector: {role: mail}
+    tolerations: [{key: role, operator: Equal, value: mail, effect: NoSchedule}]
+  imageName: ghcr.io/cloudnative-pg/postgresql:18      # мажорная версия зафиксирована; обновление мажора — осознанное действие
+  storage:
+    size: 20Gi
+    storageClass: longhorn
+  bootstrap:
+    initdb:
+      database: stalwart_v1
+      owner: stalwart
+      encoding: UTF8
+      localeCollate: C
+      localeCType: C
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 1Gi}
+---
+# БД Stalwart 1.x. На существующем кластере её создал этот объект при миграции 12.11; на новом кластере она уже есть после initdb.
+# databaseReclaimPolicy по умолчанию retain: удаление объекта БД не стирает.
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata: {name: stalwart-v1, namespace: mail}
+spec:
+  cluster: {name: stalwart-db}
+  name: stalwart_v1
+  owner: stalwart
+  template: template0
+  encoding: UTF8
+  localeCollate: C
+  localeCType: C

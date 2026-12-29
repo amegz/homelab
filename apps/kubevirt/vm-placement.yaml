@@ -1,0 +1,31 @@
+# ВМки, созданные откуда угодно (панель kubevirt-manager, kubectl без tolerations), должны садиться на домашнюю ноду nas (taint `home:NoSchedule`).
+# Вместо правки каждой ВМки — встроенная мутация подов (MutatingAdmissionPolicy, admissionregistration.k8s.io/v1, вебхуков нет):
+# только virt-launcher-поды (метка kubevirt.io=virt-launcher) в namespace vms получают toleration home. nodeSelector не нужен: KubeVirt и так
+# ставит kubevirt.io/schedulable=true, а virt-handler (и /dev/kvm) только на nas.
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicy
+metadata: {name: vms-tolerate-home}
+spec:
+  failurePolicy: Fail
+  reinvocationPolicy: Never
+  matchConstraints:
+    namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: vms}}
+    objectSelector: {matchLabels: {kubevirt.io: virt-launcher}}
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE]
+        resources: [pods]
+  mutations:
+    - patchType: JSONPatch
+      jsonPatch:
+        expression: >-
+          has(object.spec.tolerations)
+          ? [JSONPatch{op: "add", path: "/spec/tolerations/-", value: Object.spec.tolerations{key: "home", operator: "Exists"}}]
+          : [JSONPatch{op: "add", path: "/spec/tolerations", value: [Object.spec.tolerations{key: "home", operator: "Exists"}]}]
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicyBinding
+metadata: {name: vms-tolerate-home}
+spec:
+  policyName: vms-tolerate-home

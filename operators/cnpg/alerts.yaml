@@ -1,0 +1,488 @@
+# Дашборды и алерты PostgreSQL (CloudNativePG) и оператора CNPG для Grafana.
+# Сгенерировано operators/cnpg/dashboards.py — НЕ ПРАВИТЬ РУКАМИ (правьте генератор и запустите: python3 -I operators/cnpg/dashboards.py).
+# Применяет apps/monitoring/dashboards.sh.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaAlertRuleGroup
+metadata:
+  name: cnpg-postgres
+  namespace: cnpg-system
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  folderUID: f-databases
+  interval: 1m
+  name: cnpg-postgres
+  rules:
+  - uid: pg-instance-down
+    title: 'PostgreSQL: инстанс недоступен'
+    condition: C
+    for: 3m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: PostgreSQL {{ $labels.pod }} ({{ $labels.namespace }}) недоступен
+      description: 'Метрики инстанса не снимаются или экспортёр не может подключиться к PostgreSQL. Приложения, которые используют эту БД, скорее всего не работают (gitlab-db - GitLab, stalwart-db - почта, grafana-db - Grafana). Что делать: `kubectl -n {{ $labels.namespace }} get cluster,pod`, `kubectl -n {{ $labels.namespace }} describe pod {{ $labels.pod }}`, логи `kubectl -n {{ $labels.namespace }} logs {{ $labels.pod }} -c postgres`; проверить PVC и ноду пода.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: &id001
+          type: prometheus
+          uid: victoriametrics
+        expr: (min by (pod, namespace) (up{job="cnpg-system/cnpg-clusters"}) == 0 or min by (pod, namespace) (cnpg_collector_up{job="cnpg-system/cnpg-clusters"}) == 0) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: pg-cluster-vanished
+    title: 'PostgreSQL: кластер перестал отдавать метрики'
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: Кластер PostgreSQL {{ $labels.exported_cluster }} пропал из метрик (был в последние 2 часа)
+      description: 'Все поды кластера исчезли (под удалён, нода выключена или не стартует) или перестали скрейпиться. Что делать: `kubectl get cluster -A`, `kubectl get pod -A | grep {{ $labels.exported_cluster }}`, статус нод. Если кластер удалён намеренно, алерт погаснет через 2 часа.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (count by (exported_cluster) (max_over_time(cnpg_collector_up[2h])) unless count by (exported_cluster) (cnpg_collector_up)) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: pg-connections-high
+    title: 'PostgreSQL: соединения близки к max_connections'
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'PostgreSQL {{ $labels.pod }}: занято больше 80% соединений'
+      description: 'Приложения скоро получат «too many clients already». Что делать: посмотреть, кто держит соединения (`kubectl -n <ns> exec <pod> -c postgres -- psql -c ''select usename, state, count(*) from pg_stat_activity group by 1,2''`), найти утечку в приложении или поднять max_connections в Cluster (`spec.postgresql.parameters`).'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (sum by (pod) (cnpg_backends_total{job="cnpg-system/cnpg-clusters"}) / on (pod) cnpg_pg_settings_setting{job="cnpg-system/cnpg-clusters",name="max_connections"} > 0.8) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: pg-xid-age-warning
+    title: 'PostgreSQL: возраст xid/multixact растёт'
+    condition: C
+    for: 30m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'PostgreSQL {{ $labels.pod }}: возраст транзакций превысил 1 млрд (предел wraparound ~2,1 млрд)'
+      description: 'Autovacuum не успевает замораживать строки (обычно держат долгие транзакции, неактивные слоты репликации или отключённый autovacuum). Что делать: найти старые транзакции в pg_stat_activity (xact_start), закрыть зависшие, проверить `select datname, age(datfrozenxid) from pg_database`, при необходимости выполнить `VACUUM (FREEZE)` вручную.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (((max by (pod) (cnpg_pg_database_xid_age{job="cnpg-system/cnpg-clusters"}) > 1e9) or (max by (pod) (cnpg_pg_database_mxid_age{job="cnpg-system/cnpg-clusters"}) > 1e9)) <= 1.8e9) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: pg-xid-age-critical
+    title: 'PostgreSQL: возраст xid/multixact близок к wraparound'
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: 'PostgreSQL {{ $labels.pod }}: возраст транзакций выше 1,8 млрд, близок предел 2,1 млрд'
+      description: 'Вблизи предела PostgreSQL перейдёт в режим только-чтение и остановит запись, чтобы избежать порчи данных. Срочно: найти и завершить долгие транзакции, выполнить `VACUUM (FREEZE)` по самой старой базе (datfrozenxid).'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: ((max by (pod) (cnpg_pg_database_xid_age{job="cnpg-system/cnpg-clusters"}) > 1.8e9) or (max by (pod) (cnpg_pg_database_mxid_age{job="cnpg-system/cnpg-clusters"}) > 1.8e9)) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: pg-replication-lag
+    title: 'PostgreSQL: отставание реплики или остановка приёма WAL'
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'PostgreSQL: реплика {{ $labels.pod }} отстаёт от primary или не принимает WAL'
+      description: 'Реплика не успевает применять изменения или потеряла связь с primary. Сейчас реплик в кластере нет, правило сработает только после их добавления. Что делать: `kubectl -n {{ $labels.namespace }} get cluster`, логи реплики и primary, нагрузка на диск и сеть.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (max by (pod, namespace) (cnpg_pg_replication_lag{job="cnpg-system/cnpg-clusters"} > 300 and on (pod) cnpg_pg_replication_in_recovery{job="cnpg-system/cnpg-clusters"} == 1) or max by (pod, namespace) (cnpg_pg_replication_is_wal_receiver_up{job="cnpg-system/cnpg-clusters"} == 0 and on (pod) cnpg_pg_replication_in_recovery{job="cnpg-system/cnpg-clusters"} == 1)) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: pg-lock-waits
+    title: 'PostgreSQL: соединения устойчиво ждут блокировку'
+    condition: C
+    for: 15m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'PostgreSQL {{ $labels.pod }}: 15 минут есть соединения, ожидающие блокировку'
+      description: 'Какая-то транзакция держит блокировку, остальные в очереди (приложение может подвисать). Что делать: `kubectl -n {{ $labels.namespace }} exec {{ $labels.pod }} -c postgres -- psql -c "select pid, state, wait_event_type, now()-xact_start as age, left(query,80) from pg_stat_activity where wait_event_type=''Lock''"`; найти блокирующий pid через pg_blocking_pids() и завершить зависшую сессию (pg_terminate_backend).'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (cnpg_backends_waiting_total{job="cnpg-system/cnpg-clusters"} > 0) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: pg-deadlocks
+    title: 'PostgreSQL: повторяющиеся deadlock'
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'PostgreSQL {{ $labels.pod }}: больше 3 deadlock за час'
+      description: 'Транзакции взаимно блокируют друг друга, PostgreSQL откатывает одну из них. Разовые deadlock допустимы, повторяющиеся — проблема в приложении (порядок блокировок). Что делать: смотреть логи PostgreSQL по запросу ''deadlock detected'' и определить приложение/запрос.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (sum by (pod, namespace) (increase(cnpg_pg_stat_database_deadlocks{job="cnpg-system/cnpg-clusters",datname=~".+"}[1h])) > 3) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: pg-operator-down
+    title: 'CNPG: оператор недоступен'
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: Оператор CloudNativePG недоступен более 10 минут
+      description: 'Кластеры PostgreSQL продолжают работать, но без оператора не будет самолечения (failover, пересоздание подов, обновления). Что делать: `kubectl -n cnpg-system get pod,deploy`, `kubectl -n cnpg-system logs deploy/cnpg-cloudnative-pg --previous`; частые рестарты из-за «leader election lost» — нагрузка на control plane (нода m).'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (absent(up{job="cnpg-system/cnpg-cloudnative-pg"} == 1)) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  resyncPeriod: 30m

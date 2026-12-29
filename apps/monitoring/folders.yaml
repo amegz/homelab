@@ -1,0 +1,46 @@
+# Папки Grafana с ФИКСИРОВАННЫМИ uid: на них ссылаются дашборды (spec.folderUID) и правила алертов (spec.folderUID) из namespace приложений.
+# Папку не переименовывать и uid не менять — сломаются ссылки. Применяет apps/monitoring/dashboards.sh.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaFolder
+metadata: {name: f-cluster, namespace: monitoring}
+spec: {instanceSelector: {matchLabels: {dashboards: grafana}}, uid: f-cluster, title: "Кластер"}
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaFolder
+metadata: {name: f-network, namespace: monitoring}
+spec: {instanceSelector: {matchLabels: {dashboards: grafana}}, uid: f-network, title: "Сеть и сертификаты"}
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaFolder
+metadata: {name: f-storage, namespace: monitoring}
+spec: {instanceSelector: {matchLabels: {dashboards: grafana}}, uid: f-storage, title: "Хранилище"}
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaFolder
+metadata: {name: f-databases, namespace: monitoring}
+spec: {instanceSelector: {matchLabels: {dashboards: grafana}}, uid: f-databases, title: "Базы данных"}
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaFolder
+metadata: {name: f-virt, namespace: monitoring}
+spec: {instanceSelector: {matchLabels: {dashboards: grafana}}, uid: f-virt, title: "Виртуализация"}
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaFolder
+metadata: {name: f-home, namespace: monitoring}
+spec: {instanceSelector: {matchLabels: {dashboards: grafana}}, uid: f-home, title: "Дом"}
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaFolder
+metadata: {name: f-mail, namespace: monitoring}
+spec: {instanceSelector: {matchLabels: {dashboards: grafana}}, uid: f-mail, title: "Почта"}
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaFolder
+metadata: {name: f-observability, namespace: monitoring}
+spec: {instanceSelector: {matchLabels: {dashboards: grafana}}, uid: f-observability, title: "Мониторинг и доступность"}
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaFolder
+metadata: {name: f-git, namespace: monitoring}
+spec: {instanceSelector: {matchLabels: {dashboards: grafana}}, uid: f-git, title: "GitLab"}

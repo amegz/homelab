@@ -1,0 +1,175 @@
+# Дашборд и алерты SFTPGo (папка Grafana f-home). СГЕНЕРИРОВАНО apps/files/dashboards.py — руками не править.
+# Применяет apps/monitoring/dashboards.sh. Метрики: SFTPGo (job files/sftpgo), cAdvisor для haproxy sftp-edge на n3, kube-state-metrics.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaAlertRuleGroup
+metadata:
+  name: files-alerts
+  namespace: files
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  folderUID: f-home
+  interval: 1m
+  name: files-alerts
+  rules:
+  - uid: files-sftpgo-down
+    title: 'SFTPGo: нет метрик'
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'SFTPGo: сервис не отдаёт метрики больше 10 минут'
+      description: 'Файловый менеджер и SFTP на nas, вероятно, недоступны. Проверить: kubectl -n files get pods; kubectl -n files logs deploy/sftpgo -c sftpgo. Частая причина — перезагрузка nas.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: &id001
+          type: prometheus
+          uid: victoriametrics
+        expr: (absent(up{job="files/sftpgo"}) or up{job="files/sftpgo"} == 0) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: files-dataprovider-down
+    title: 'SFTPGo: база данных недоступна'
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'SFTPGo: хранилище пользователей недоступно больше 5 минут'
+      description: 'SFTPGo не может читать базу (SQLite в /var/lib/sftpgo-state на NVMe nas): входы невозможны. Проверить логи пода и свободное место/права каталога на nas.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (sftpgo_dataprovider_availability{job="files/sftpgo"} == 0) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: files-login-failures
+    title: 'SFTPGo: всплеск неудачных входов'
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'SFTPGo: серия неудачных входов (10 и более за 15 минут)'
+      description: 'Похоже на подбор паролей к SFTP (фон бывает группами по 3 отказа — это не повод для тревоги). Вход разрешён только по ключам участников группы homelab, подбор безуспешен. Посмотреть источники в логах: kubectl -n files logs deploy/sftpgo -c sftpgo | grep -i login. Если атака долгая — закрыть порт 2222 на haproxy n3 или ограничить адреса.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (sum(increase(sftpgo_login_ko_total{job="files/sftpgo"}[15m])) > 9) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  resyncPeriod: 30m

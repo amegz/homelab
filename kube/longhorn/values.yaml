@@ -1,0 +1,39 @@
+#  kubectl create ns longhorn-system && kubectl label ns longhorn-system pod-security.kubernetes.io/enforce=privileged
+#  helm upgrade --install longhorn longhorn --namespace longhorn-system --repo https://charts.longhorn.io --version 1.13.0 -f values.yaml
+#  kubectl apply -f storageclass-replicated.yaml
+#
+# Модель: основной класс `longhorn` = ОДНА реплика, строго на ноде пода (strict-local) — для «живых» данных.
+# Реплицированный класс `longhorn-replicated` (storageclass-replicated.yaml) — для холодных данных/«бэкапа».
+# Реплики между странами для живых данных не используем: запись ждёт RTT до удалённой реплики.
+defaultSettings:
+  defaultDataPath: /var/mnt/longhorn   # user volume "longhorn" на Talos
+  defaultReplicaCount: 1
+  # по умолчанию drain блокируется, если на ноде последняя реплика (а у нас она всегда последняя).
+  # always-allow: drain/reboot/upgrade ноды не блокируются PDB. Цена: при drain'е сразу двух нод реплицированные тома могут деградировать.
+  nodeDrainPolicy: always-allow
+  # Системные компоненты (instance-manager, CSI, engine-image) терпят taint role (nodes: role=mail / role=git).
+  # ВНИМАНИЕ: defaultSettings применяются только при установке; на живом кластере меняется ресурсом Setting taint-toleration,
+  # и только когда все тома отсоединены (см. README, раздел taints).
+  taintToleration: "role:NoSchedule"
+persistence:
+  defaultClass: true
+  defaultClassReplicaCount: 1
+  defaultDataLocality: strict-local    # реплика только на ноде пода (требует replicas=1)
+  volumeBindingMode: WaitForFirstConsumer   # том создаётся там, где запланирован под
+
+# Tolerations для компонентов, которые ставит сам чарт (DaemonSet manager, driver-deployer, UI, global-manager)
+longhornManager:
+  tolerations: [{key: role, operator: Exists}]
+longhornGlobalManager:
+  tolerations: [{key: role, operator: Exists}]
+longhornDriver:
+  tolerations: [{key: role, operator: Exists}]
+longhornUI:
+  tolerations: [{key: role, operator: Exists}]
+
+# Метрики Longhorn для VictoriaMetrics (ServiceMonitor; CRD — operators/prometheus-crds)
+metrics:
+  serviceMonitor:
+    enabled: true
+    interval: 60s
+    scrapeTimeout: 30s      # longhorn-manager на m и n3 отвечает на /metrics дольше 10 с (он сам ходит в API кластера)

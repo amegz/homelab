@@ -1,0 +1,161 @@
+# Plex Media Server на домашней ноде `nas` (role=home, taint home:NoSchedule). ШАБЛОН: рендер lib/common.sh (cluster.env).
+# Сеть: обычный под (pod-сеть Cilium), НЕ hostNetwork. LAN-клиенты ходят на ноду через hostPort 24400: http://192.0.2.10:24400/web; снаружи — https://plex.example.com через Gateway (routes.yaml), порт 32400 наружу не нужен. hostNetwork убран 31.10: Envoy на той же ноде не мог отдавать тела >1,4 КБ из hostNetwork-бэкенда (см. cilium/cilium#49739); DLNA у Plex выключен, GDM-обнаружение в LAN не нужно (клиенты находят сервер через plex.tv).
+# Медиа = пул tank, смонтированный Talos в /var/mnt/tank: монтируем ТОЛЬКО НА ЧТЕНИЕ как /tank (те же пути, что были у прежнего Plex: /tank/Video/Films ...).
+#   Запись Plex'у в архив не нужна; удалять файлы из интерфейса Plex нельзя (так и задумано).
+# Защита от «пула нет»: hostPath type Directory (каталога /var/mnt/tank без пула нет вообще -> под не стартует) + initContainer проверяет, что медиатека на месте
+#   (иначе Plex увидел бы пустую библиотеку и «убрал в корзину» метаданные).
+# Конфиг/БД Plex — на NVMe ноды (/var/lib/plex-config), НЕ на tank. Транскод-кэш — emptyDir на NVMe.
+# Железный транскодинг: UHD 730 (расширение siderolabs/i915), /dev/dri в поде, нужен Plex Pass.
+# TLS: снаружи его терминирует Gateway (сертификат plex.example.com — kube/gateway/gateway.yaml); на :32400 Plex отдаёт свой сертификат plex.direct, собственного p12 у него больше нет.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: plex-env, namespace: plex}
+data:
+  TZ: "Etc/UTC"
+  ADVERTISE_IP: "https://plex.example.com:443/,http://192.0.2.10:24400/,http://nas.example.com:24400/"    # customConnections (pms-docker перезаписывает при каждом старте): Gateway (routes.yaml), LAN IPv4 (hostPort), nas.example.com = DDNS-AAAA ноды (LAN по IPv6, переживает смену префикса)
+  PLEX_UID: "1000"
+  PLEX_GID: "1000"
+  CHANGE_CONFIG_DIR_OWNERSHIP: "true"
+---
+# Настройки сервера из git: ключ = атрибут <Preferences> в Preferences.xml, значение = его значение. initContainer `prefs` накладывает их при КАЖДОМ старте
+# (правка того же ключа в интерфейсе после рестарта откатывается к git). Чистый редеплой (пустой /config) воспроизводит конфиг целиком: эти настройки +
+# идентичность сервера из Secret plex-identity (apps/plex/save-identity.sh) + customConnections из plex-env. Не здесь: версии/pubsub/UUID сертификата — их пишет сам Plex;
+# библиотеки и история — в базе (Databases/), не в конфиге. ПУСТОЕ значение = удалить атрибут из Preferences.xml.
+# Чтобы менять настройку в интерфейсе и не терять её: сначала поправить значение здесь. ConfigMap подхватывается только на старте: `kubectl -n plex rollout restart deploy/plex`.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: plex-prefs, namespace: plex}
+data:
+  # --- связано с этим манифестом (пути, железо, сеть)
+  TranscoderTempDirectory: "/transcode"                               # volume transcode (emptyDir на NVMe)
+  HardwareAcceleratedCodecs: "1"                                      # VAAPI на UHD 730 (/dev/dri), нужен Plex Pass
+  HardwareDevicePath: "8086:4692:1458:d000@0000:00:02.0"              # UHD 730: PCI-идентификатор железа ноды nas
+  _808646921458d00000000002.0-TranscodeCountLimit: "0"                # лимит одновременных транскодирований на этом GPU (0 = без лимита)
+  LanNetworksBandwidth: "192.0.2.0/24"                              # «LAN Networks»: клиенты из этих сетей — домашние для лимитов битрейта
+  IPNetworkType: "dualstack"
+  secureConnections: "1"                                              # «Предпочитать защищённые соединения»
+  PublishServerOnPlexOnlineKey: "1"                                   # «Удалённый доступ» включён (публикация в plex.tv)
+  DlnaEnabled: "0"
+  # --- вкусовые настройки (взяты из рабочего Preferences.xml 31.10.2026)
+  FriendlyName: "Homelab Plex"                                          # имя сервера в клиентах; без него Plex берёт hostname пода (plex-<hash>), он меняется при пересоздании
+  AcceptedEULA: "1"
+  LanguageInCloud: "1"
+  MergedRecentlyAdded: "0"
+  LocationVisibility: "2"
+  PushNotificationsEnabled: "0"
+  sendCrashReports: "1"
+  DvrIncrementalEpgLoader: "0"
+  DatabaseCacheSize: "2000"
+  FSEventLibraryPartialScanEnabled: "1"
+  FSEventLibraryUpdatesEnabled: "1"
+  ScheduledLibraryUpdatesEnabled: "1"
+  ScheduledLibraryUpdateInterval: "1800"
+  TranscoderQuality: "2"
+  TranscoderThrottleBuffer: "120"
+  TranscoderH264BackgroundPreset: "medium"
+  TranscoderHEVCEncodingMode: "never"                                 # «Enable HEVC video Encoding»: перекодировать только в H.264 (клиент проектора M10 заявляет hevc, но DASH-HEVC не играет, 31.10)
+  logDebug: "1"
+  LogVerbose: "0"
+  LogSynchronous: "0"
+  LogMemoryUse: "0"
+  LogNumFiles: "5"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: plex, namespace: plex}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: plex}}
+  template:
+    metadata: {labels: {app: plex}}
+    spec:
+      nodeSelector: {role: home}
+      tolerations: [{key: home, operator: Exists, effect: NoSchedule}]
+      initContainers:
+      - name: wait-tank
+        image: docker.io/library/busybox:1.36
+        command: [sh, -c, "test -d /tank/Video/Films && test -d /tank/Music && echo 'tank на месте' || { echo 'tank не смонтирован или пуст — Plex не стартует'; exit 1; }"]
+        volumeMounts: [{name: tank, mountPath: /tank, readOnly: true, mountPropagation: HostToContainer}]
+      - name: prefs
+        # Накладывает plex-prefs (всегда) и идентичность из Secret plex-identity (только если ключа в файле нет) на Preferences.xml ДО старта Plex: на ходу он перезапишет файл. Образ тот же, что у Plex (уже на ноде): в нём есть xmlstarlet,
+        # он корректно экранирует значения и не ломает XML (в отличие от sed). Перед правкой — копия Preferences.xml.pre-init; если XML после правки невалиден — откат и ошибка (под не стартует).
+        image: docker.io/plexinc/pms-docker:${PLEX_VERSION}
+        command:
+        - bash
+        - -c
+        - |
+          set -e
+          D="/config/Library/Application Support/Plex Media Server"
+          P="$D/Preferences.xml"
+          if [ ! -f "$P" ]; then      # чистый конфиг: заготовка, как у pms-docker (идентификаторы допишет его first-run)
+            mkdir -p "$D"; printf '<?xml version="1.0" encoding="utf-8"?>\n<Preferences/>\n' > "$P"
+            chown -R 1000:1000 /config/Library; chown 1000:1000 /config
+            echo "Preferences.xml создан"
+          fi
+          xmlstarlet val "$P" >/dev/null 2>&1 || { echo "Preferences.xml невалиден ещё до правки — не трогаю (прежняя копия: Preferences.xml.pre-init)" >&2; exit 1; }
+          cp -p "$P" "$P.pre-init"
+          set_pref() {
+            if [ "$(xmlstarlet sel -t -v "count(/Preferences/@$1)" "$P")" = 0 ]; then
+              xmlstarlet ed --inplace --insert /Preferences --type attr -n "$1" -v "$2" "$P"; echo "  + $1"
+            elif [ "$(xmlstarlet sel -t -v "/Preferences/@$1" "$P")" != "$2" ]; then
+              xmlstarlet ed --inplace --update "/Preferences/@$1" -v "$2" "$P"; echo "  ~ $1"
+            fi
+          }
+          del_pref() {
+            if [ "$(xmlstarlet sel -t -v "count(/Preferences/@$1)" "$P")" != 0 ]; then
+              xmlstarlet ed --inplace --delete "/Preferences/@$1" "$P"; echo "  - $1"
+            fi
+          }
+          for f in /prefs/[!.]*; do
+            [ -f "$f" ] || continue
+            if [ -s "$f" ]; then set_pref "$(basename "$f")" "$(cat "$f")"; else del_pref "$(basename "$f")"; fi
+          done
+          # идентичность (MachineIdentifier, токен аккаунта): только если ключа нет — на живом сервере Plex сам обновляет токен, не перетираем
+          for f in /identity/[!.]*; do
+            [ -f "$f" ] || continue
+            k=$(basename "$f")
+            if [ "$(xmlstarlet sel -t -v "count(/Preferences/@$k)" "$P")" = 0 ]; then set_pref "$k" "$(cat "$f")"; fi
+          done
+          if [ "$(xmlstarlet sel -t -v "count(/Preferences)" "$P")" != 1 ]; then
+            cp -p "$P.pre-init" "$P"; echo "Preferences.xml после правки невалиден — восстановлен из .pre-init" >&2; exit 1
+          fi
+          chown 1000:1000 "$P" "$P.pre-init"
+          echo "prefs применены"
+        volumeMounts:
+        - {name: config, mountPath: /config}
+        - {name: prefs, mountPath: /prefs, readOnly: true}
+        - {name: identity, mountPath: /identity, readOnly: true}
+      containers:
+      - name: plex
+        image: docker.io/plexinc/pms-docker:${PLEX_VERSION}
+        envFrom:
+        - configMapRef: {name: plex-env}
+        - secretRef: {name: plex-claim, optional: true}    # PLEX_CLAIM=claim-xxxx (https://plex.tv/claim, живёт 4 минуты); без него сервер привязывается через веб-интерфейс из LAN
+        ports: [{name: plex, containerPort: 32400, hostPort: 24400, protocol: TCP}]    # LAN/IPv6 ноды: :24400 -> под :32400. Не 32400: порты 30000-32767 это диапазон NodePort Cilium, hostPort и externalIPs в нём он игнорирует
+        volumeMounts:
+        - {name: config, mountPath: /config}
+        - {name: transcode, mountPath: /transcode}
+        - {name: tank, mountPath: /tank, readOnly: true, mountPropagation: HostToContainer}
+        - {name: dri, mountPath: /dev/dri}
+        # privileged нужен только ради доступа к /dev/dri (cgroup-правила устройств): без него контейнер не откроет renderD128. tank при этом смонтирован только на чтение
+        securityContext: {privileged: true}
+        # exec по 127.0.0.1: внутри пода, не зависит от IP-семейства
+        startupProbe:
+          exec: {command: [sh, -c, "curl -sf http://127.0.0.1:32400/identity >/dev/null"]}
+          periodSeconds: 10
+          failureThreshold: 60
+        readinessProbe:
+          exec: {command: [sh, -c, "curl -sf http://127.0.0.1:32400/identity >/dev/null"]}
+          periodSeconds: 20
+          timeoutSeconds: 5
+        resources:
+          requests: {cpu: 500m, memory: 1Gi}
+          limits: {memory: 8Gi}
+      volumes:
+      - {name: config, hostPath: {path: /var/lib/plex-config, type: DirectoryOrCreate}}
+      - {name: transcode, emptyDir: {sizeLimit: 20Gi}}
+      - {name: prefs, configMap: {name: plex-prefs}}
+      - {name: identity, secret: {secretName: plex-identity, optional: true}}    # apps/plex/save-identity.sh; без него — claim-токен (secret plex-claim) при первом старте
+      - {name: tank, hostPath: {path: /var/mnt/tank, type: Directory}}
+      - {name: dri, hostPath: {path: /dev/dri, type: Directory}}    # Intel UHD 730 (драйвер i915 из расширения siderolabs/i915): аппаратный транскодинг, Plex Pass

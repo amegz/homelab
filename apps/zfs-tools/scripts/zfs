@@ -1,0 +1,23 @@
+#!/bin/sh
+# Предохранитель перед настоящим zfs. Разрешено: чтение (list/get/diff/holds), снимки (snapshot) и удаление ТОЛЬКО снимков (destroy <датасет>@<имя>, без -R).
+# Остальное (rollback, set, clone, promote, send/receive, mount, create, destroy датасета, …) — только с ZFS_UNLOCK=yes zfs … (на один вызов).
+. /scripts/env.sh
+if [ "$ZFS_UNLOCK" = yes ]; then exec "$ZFS_BIN/zfs" "$@"; fi
+sub="$1"
+case "$sub" in
+  ""|list|ls|get|version|diff|holds|help|-h|--help|snapshot|snap) exec "$ZFS_BIN/zfs" "$@" ;;
+  destroy)
+    shift; names=0; bad=0
+    for a in "$@"; do
+      case "$a" in
+        -R) bad=1 ;;
+        -*) ;;
+        *@*) names=$((names+1)) ;;
+        *) bad=1 ;;
+      esac
+    done
+    if [ "$names" -ge 1 ] && [ "$bad" = 0 ]; then exec "$ZFS_BIN/zfs" destroy "$@"; fi
+    echo "zfs destroy: разрешено только удаление снимков (<датасет>@<имя>), без -R" >&2; exit 126 ;;
+esac
+echo "zfs $sub: заблокировано предохранителем (tank — личный архив). Разрешено: list get diff holds snapshot, destroy снимка. Разблокировка на вызов: ZFS_UNLOCK=yes zfs …" >&2
+exit 126

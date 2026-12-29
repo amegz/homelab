@@ -1,0 +1,180 @@
+# Утилиты ZFS для пула tank (нода `nas`, role=home). ШАБЛОН: рендер lib/common.sh (cluster.env). Скрипты — ConfigMap zfs-scripts (создаёт install.sh из scripts/).
+# На Talos нет оболочки и нет zpool/zfs в PATH, поэтому утилиты запускаем в поде: образ alpine + образ расширения siderolabs/zfs как image volume (/ext) —
+# бинарники ТОЙ ЖЕ версии, что модуль ядра на ноде (ZFS_EXT_VERSION в cluster.env). Свой образ и реестр не нужны; зависимости (libblkid, libuuid, smartmontools) ставит apk при старте.
+# Под privileged (нужен /dev/zfs и /dev/sd? для SMART). tank монтируется только в toolbox (/tank, на запись — для mc, ); в Job'ах и экспортёре — нет, они ходят через ядро. Namespace — pod-security enforce=privileged (ставит install.sh).
+# Предохранители: обёртки zpool/zfs в /scripts (первыми в PATH) пропускают только чтение, scrub, снимки и удаление снимков; остальное — только с ZFS_UNLOCK=yes на один вызов.
+# Использование: apps/zfs-tools/zt.sh zpool status   (поднимает toolbox сам);  apps/zfs-tools/zt.sh down  — погасить.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: zfs-toolbox, namespace: zfs-tools}
+spec:
+  replicas: 1                      # работает всегда (спит: ~0 CPU, единицы МБ); zt.sh down гасит до следующего install.sh
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: zfs-toolbox}}
+  template:
+    metadata: {labels: {app: zfs-toolbox}}
+    spec:
+      nodeSelector: {role: home}
+      tolerations: [{key: home, operator: Exists, effect: NoSchedule}]
+      automountServiceAccountToken: false
+      containers:
+      - name: tools
+        image: docker.io/library/alpine:${ZFS_TOOLS_ALPINE}
+        command: [sh, -c, "/scripts/install-deps.sh && exec sleep infinity"]
+        env:
+        - {name: EXTRA_PKGS, value: "mc ncdu"}                 # файловый менеджер и «куда ушло место»: только в toolbox, не в Job'ах
+        - {name: LANG, value: C.UTF-8}                         # без UTF-8 в mc ломаются рамки и кириллица
+        - {name: LD_LIBRARY_PATH, value: /ext/rootfs/usr/local/lib}
+        - {name: PATH, value: "/scripts:/usr/sbin:/usr/bin:/sbin:/bin"}
+        securityContext: {privileged: true}
+        readinessProbe:                # Ready = install-deps отработал (зависимости стоят, /dev/zfs на месте)
+          exec: {command: [sh, -c, "apk info -e smartmontools mc ncdu >/dev/null 2>&1 && [ -c /dev/zfs ]"]}
+          periodSeconds: 30
+        volumeMounts:
+        - {name: scripts, mountPath: /scripts}
+        - {name: ext, mountPath: /ext, readOnly: true}
+        - {name: tank, mountPath: /tank, mountPropagation: HostToContainer}   # НА ЗАПИСЬ; HostToContainer — видны .zfs/snapshot
+        resources:
+          requests: {cpu: 20m, memory: 64Mi}
+          limits: {memory: 512Mi}
+      volumes:
+      - {name: scripts, configMap: {name: zfs-scripts, defaultMode: 0555}}
+      - {name: ext, image: {reference: "ghcr.io/siderolabs/zfs:${ZFS_EXT_VERSION}", pullPolicy: IfNotPresent}}
+      - {name: tank, hostPath: {path: /var/mnt/tank, type: Directory}}   # нет каталога (пул не смонтирован) — под не стартует, а не пишет в корень ноды
+---
+# Еженедельный снимок tank@auto-…, хранится 2 последних (scripts/snapshot.sh). Воскресенье 03:00 по UTC.
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: zfs-snapshot, namespace: zfs-tools}
+spec:
+  schedule: "0 3 * * 0"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 3
+      activeDeadlineSeconds: 1800
+      template:
+        spec:
+          restartPolicy: Never
+          nodeSelector: {role: home}
+          tolerations: [{key: home, operator: Exists, effect: NoSchedule}]
+          automountServiceAccountToken: false
+          containers:
+          - name: snapshot
+            image: docker.io/library/alpine:${ZFS_TOOLS_ALPINE}
+            command: [sh, -c, "/scripts/install-deps.sh && exec /scripts/snapshot.sh"]
+            securityContext: {privileged: true}
+            volumeMounts:
+            - {name: scripts, mountPath: /scripts}
+            - {name: ext, mountPath: /ext, readOnly: true}
+            resources:
+              requests: {cpu: 20m, memory: 64Mi}
+              limits: {memory: 512Mi}
+          volumes:
+          - {name: scripts, configMap: {name: zfs-scripts, defaultMode: 0555}}
+          - {name: ext, image: {reference: "ghcr.io/siderolabs/zfs:${ZFS_EXT_VERSION}", pullPolicy: IfNotPresent}}
+---
+# Плановый scrub раз в месяц (1-го числа 01:00 по UTC, около 14 ч, с паузой по температуре дисков: scripts/scrub.sh).
+# suspend: true — первый запуск scrub делать вручную.
+#   kubectl -n zfs-tools create job zfs-scrub-first --from=cronjob/zfs-scrub        ; логи: kubectl -n zfs-tools logs -f job/zfs-scrub-first
+# Включить расписание: kubectl -n zfs-tools patch cronjob zfs-scrub -p '{"spec":{"suspend":false}}'
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: zfs-scrub, namespace: zfs-tools}
+spec:
+  schedule: "0 1 1 * *"
+  timeZone: Etc/UTC
+  suspend: true
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 129600          # 36 ч; сам scrub идёт в ядре и переживает смерть Job'а
+      template:
+        spec:
+          restartPolicy: Never
+          nodeSelector: {role: home}
+          tolerations: [{key: home, operator: Exists, effect: NoSchedule}]
+          automountServiceAccountToken: false
+          containers:
+          - name: scrub
+            image: docker.io/library/alpine:${ZFS_TOOLS_ALPINE}
+            command: [sh, -c, "/scripts/install-deps.sh && exec /scripts/scrub.sh"]
+            securityContext: {privileged: true}
+            volumeMounts:
+            - {name: scripts, mountPath: /scripts}
+            - {name: ext, mountPath: /ext, readOnly: true}
+            resources:
+              requests: {cpu: 20m, memory: 64Mi}
+              limits: {memory: 512Mi}
+          volumes:
+          - {name: scripts, configMap: {name: zfs-scripts, defaultMode: 0555}}
+          - {name: ext, image: {reference: "ghcr.io/siderolabs/zfs:${ZFS_EXT_VERSION}", pullPolicy: IfNotPresent}}
+---
+# Метрики пула tank для VictoriaMetrics/Grafana (apps/monitoring): готовый pdf/zfs_exporter без своего образа.
+# Образ экспортёра («scratch» с одним бинарником /bin/zfs_exporter) подключён как image volume /exp, а запускается он в том же alpine, что и toolbox:
+# zpool/zfs он вызывает по PATH, а там первыми стоят обёртки-предохранители /scripts (только чтение: list/get) -> экспортёр физически не может ничего изменить в пуле.
+# Режим --host-root выключен (на Talos у хоста нет zpool/zfs). Нужны CRD ServiceMonitor (operators/prometheus-crds), иначе ServiceMonitor в install.sh не применится.
+# Чего экспортёр НЕ знает: статус и ошибки scrub, ошибки READ/WRITE/CKSUM по дискам (zpool status). Покрывают health пула (DEGRADED/FAULTED), SMART дисков (smartctl-exporter) и, позже, метрика результата scrub из scripts/scrub.sh.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: zfs-exporter, namespace: zfs-tools, labels: {app: zfs-exporter}}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: zfs-exporter}}
+  template:
+    metadata: {labels: {app: zfs-exporter}}
+    spec:
+      nodeSelector: {role: home}
+      tolerations: [{key: home, operator: Exists, effect: NoSchedule}]
+      automountServiceAccountToken: false
+      containers:
+      - name: exporter
+        image: docker.io/library/alpine:${ZFS_TOOLS_ALPINE}
+        command:
+        - sh
+        - -c
+        - >-
+          /scripts/install-deps.sh &&
+          exec /exp/bin/zfs_exporter --pool=tank --web.listen-address=:9134 --deadline=20s
+          --collector.dataset-filesystem --collector.dataset-snapshot --no-collector.dataset-volume
+          --properties.dataset-snapshot=used,referenced,written
+        env:
+        - {name: LD_LIBRARY_PATH, value: /ext/rootfs/usr/local/lib}
+        - {name: PATH, value: "/scripts:/usr/sbin:/usr/bin:/sbin:/bin"}
+        ports: [{name: metrics, containerPort: 9134}]
+        securityContext: {privileged: true}          # /dev/zfs
+        readinessProbe:
+          httpGet: {path: /, port: metrics}
+          periodSeconds: 30
+        volumeMounts:
+        - {name: scripts, mountPath: /scripts}
+        - {name: ext, mountPath: /ext, readOnly: true}
+        - {name: exp, mountPath: /exp, readOnly: true}
+        resources:
+          requests: {cpu: 10m, memory: 48Mi}
+          limits: {memory: 256Mi}
+      volumes:
+      - {name: scripts, configMap: {name: zfs-scripts, defaultMode: 0555}}
+      - {name: ext, image: {reference: "ghcr.io/siderolabs/zfs:${ZFS_EXT_VERSION}", pullPolicy: IfNotPresent}}
+      - {name: exp, image: {reference: "ghcr.io/pdf/zfs_exporter:${ZFS_EXPORTER_VERSION}", pullPolicy: IfNotPresent}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: zfs-exporter, namespace: zfs-tools, labels: {app: zfs-exporter}}
+spec:
+  selector: {app: zfs-exporter}
+  ports: [{name: metrics, port: 9134, targetPort: metrics}]
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata: {name: zfs-exporter, namespace: zfs-tools}
+spec:
+  selector: {matchLabels: {app: zfs-exporter}}
+  endpoints: [{port: metrics, interval: 60s, scrapeTimeout: 30s}]

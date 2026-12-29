@@ -1,0 +1,818 @@
+# Алерты хранилища nas: пул ZFS tank и SMART дисков, папка Grafana f-storage.
+# Сгенерировано apps/zfs-tools/dashboards.py — НЕ ПРАВИТЬ РУКАМИ, править генератор и запускать: python3 -I apps/zfs-tools/dashboards.py
+# Применяет apps/monitoring/dashboards.sh.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaAlertRuleGroup
+metadata:
+  name: zfs-tank-alerts
+  namespace: zfs-tools
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  folderUID: f-storage
+  interval: 1m
+  name: zfs-tank-alerts
+  rules:
+  - uid: zfs-pool-health
+    title: 'ZFS: пул не ONLINE'
+    condition: C
+    for: 2m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: 'ZFS: пул {{ $labels.pool }} не в состоянии ONLINE'
+      description: 'zfs_pool_health != 0: 1=DEGRADED, 2=FAULTED, 3=OFFLINE, 4=UNAVAIL, 5=REMOVED, 6=SUSPENDED. Что делать: `apps/zfs-tools/zt.sh zpool status -v tank` (только чтение) — какой диск потерян; проверить SMART диска (дашборд «Диски (SMART)»), кабель/питание. Не делать zpool replace/clear без решения владельца.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: &id001
+          type: prometheus
+          uid: victoriametrics
+        expr: (zfs_pool_health != 0) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: zfs-pool-free-low
+    title: 'ZFS: мало свободного места'
+    condition: C
+    for: 1h
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'ZFS: в пуле {{ $labels.pool }} владельцу доступно меньше 3 ТиБ'
+      description: 'Для записи в tank доступно меньше 3 ТиБ. Что делать: оценить рост на дашборде «ZFS tank», убрать лишнее (старые снимки).'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (zfs_dataset_available_bytes{name="tank"} < 3298534883328 and zfs_dataset_available_bytes{name="tank"} >= 1649267441664) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: zfs-pool-free-crit
+    title: 'ZFS: места почти нет'
+    condition: C
+    for: 30m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: 'ZFS: в пуле {{ $labels.pool }} владельцу доступно меньше 1,5 ТиБ'
+      description: 'Критично мало места: запись замедляется, возможны ошибки ENOSPC у SFTP/Syncthing. Что делать немедленно: остановить крупные записи, освободить место (снимки, ненужные архивы).'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (zfs_dataset_available_bytes{name="tank"} < 1649267441664) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: zfs-pool-readonly
+    title: 'ZFS: пул только для чтения'
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: 'ZFS: пул {{ $labels.pool }} переведён в режим только чтения'
+      description: 'Пул смонтирован read-only (после ошибок, при импорте readonly=on или по решению владельца). SFTP и Syncthing не смогут писать. Что делать: `zt.sh zpool status -v tank`, `zt.sh zpool get readonly tank`; причины — в журнале ядра nas.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (zfs_pool_readonly == 1) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: zfs-fill-forecast
+    title: 'ZFS: заполнение в ближайший месяц'
+    condition: C
+    for: 6h
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'ZFS: пул {{ $labels.pool }} заполнится меньше чем за 30 дней'
+      description: 'При темпе последней недели свободное место закончится за месяц. Что делать: проверить, что именно растёт (Syncthing/SFTP), убрать лишнее или расширить пул.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (zfs_pool_free_bytes{pool="tank"} / (-deriv(zfs_pool_free_bytes{pool="tank"}[7d])) < 30 * 86400 and deriv(zfs_pool_free_bytes{pool="tank"}[7d]) < 0) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: zfs-no-auto-snapshots
+    title: 'ZFS: нет автоснимков'
+    condition: C
+    for: 1h
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'ZFS: у tank нет еженедельных автоснимков'
+      description: 'CronJob снимков (вс 03:00 UTC, хранятся 2) не создал ни одного tank@auto-…. Что делать: `kubectl -n zfs-tools get cronjob,job` и логи последнего Job.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: ((count(zfs_dataset_used_bytes{type="snapshot",name=~"tank@auto-.*"}) or vector(0)) < 1) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: zfs-exporter-missing
+    title: 'ZFS: нет метрик экспортёра'
+    condition: C
+    for: 15m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'ZFS: zfs-exporter не отдаёт метрики'
+      description: 'Без экспортёра алерты по пулу слепы. Что делать: `kubectl -n zfs-tools get pods`, логи zfs-exporter; toolbox-под должен работать (`zt.sh up`).'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (absent(up{job="zfs-exporter"} == 1)) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  resyncPeriod: 30m
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaAlertRuleGroup
+metadata:
+  name: smart-disks-alerts
+  namespace: zfs-tools
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  folderUID: f-storage
+  interval: 1m
+  name: smart-disks-alerts
+  rules:
+  - uid: smart-status-failed
+    title: 'SMART: диск в состоянии FAILED'
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: 'SMART: диск {{ $labels.device }} не прошёл самооценку (FAILED)'
+      description: 'SMART overall-health = FAILED: диск предсказывает отказ. Что делать: `apps/zfs-tools/zt.sh smartctl -a /dev/{{ $labels.device }}`, убедиться, что пул ONLINE и копии важных данных есть, заказать замену (замену делает владелец).'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: &id001
+          type: prometheus
+          uid: victoriametrics
+        expr: (smartctl_device_smart_status == 0) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: smart-hdd-temp-high
+    title: 'SMART: HDD перегрет'
+    condition: C
+    for: 30m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'SMART: диск {{ $labels.device }} уже 30 минут горячее 65 °C'
+      description: 'Паспортный предел WD Gold / HGST Ultrastar — 60 °C; постоянные 65 °C+ сокращают срок службы. Что делать: проверить вентиляторы и пыль в корпусе NAS, обдув дисковой корзины, нагрузку (scrub).'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (smartctl_device_temperature{temperature_type="current",device!~"nvme.*"} > 65 and smartctl_device_temperature{temperature_type="current",device!~"nvme.*"} <= 70) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: smart-hdd-temp-crit
+    title: 'SMART: HDD сильно перегрет'
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: 'SMART: диск {{ $labels.device }} горячее 70 °C'
+      description: 'Выше 70 °C — вне допустимого диапазона, риск отказа и ошибок чтения. Что делать срочно: охлаждение корпуса, остановить нагрузку (scrub/копирование), при необходимости выключить NAS.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (smartctl_device_temperature{temperature_type="current",device!~"nvme.*"} > 70) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: smart-bad-sectors
+    title: 'SMART: сектора с проблемами'
+    condition: C
+    for: 15m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'SMART: на {{ $labels.device }} {{ $labels.attribute_name }} больше нуля'
+      description: 'Диск начал терять секторы (переназначенные / ожидающие / неисправимые). Что делать: `zt.sh smartctl -a /dev/{{ $labels.device }}`, следить за ростом; при росте готовить замену до отказа, пул лучше проверить scrub''ом (ночью).'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (sum by (device, attribute_name) (smartctl_device_attribute{attribute_name=~"Reallocated_Sector_Ct|Current_Pending_Sector|Offline_Uncorrectable",attribute_value_type="raw"}) > 0) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: smart-nvme-wear
+    title: 'SMART: износ NVMe'
+    condition: C
+    for: 1h
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'SMART: NVMe {{ $labels.device }} израсходовал больше 80% ресурса'
+      description: 'На NVMe лежат состояние Talos/приложений nas (/var/lib/…). Что делать: планировать замену диска и проверить свежесть резервных копий состояния.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (smartctl_device_percentage_used > 80) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: smart-nvme-spare
+    title: 'SMART: резерв NVMe на исходе'
+    condition: C
+    for: 1h
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'SMART: у NVMe {{ $labels.device }} остаётся мало резервных блоков'
+      description: 'Available spare приблизился к порогу контроллера (у диска 32%). Что делать: диск скоро перейдёт в режим только чтения — готовить замену и копии состояния.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (smartctl_device_available_spare <= smartctl_device_available_spare_threshold + 20) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: smart-nvme-critical
+    title: 'SMART: NVMe сообщает об ошибках'
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: 'SMART: NVMe {{ $labels.device }} — critical warning или ошибки носителя'
+      description: 'Контроллер NVMe сообщает о критическом предупреждении или появились media errors. Что делать: `zt.sh smartctl -a /dev/{{ $labels.device }}`, срочно проверить копии данных nas, готовить замену.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (smartctl_device_critical_warning > 0 or increase(smartctl_device_media_errors[1d]) > 0) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: smart-exporter-missing
+    title: 'SMART: нет метрик smartctl'
+    condition: C
+    for: 15m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'SMART: smartctl-exporter не отдаёт метрики'
+      description: 'Без него не работают алерты по дискам. Что делать: `kubectl -n monitoring-agents get pods -o wide` (под должен быть на nas, он privileged), логи экспортёра.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (absent(up{job="smartctl-exporter-prometheus-smartctl-exporter"} == 1)) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  resyncPeriod: 30m

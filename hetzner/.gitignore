@@ -1,0 +1,7 @@
+# Terraform: состояние и секреты — не в git (токен читается из окружения, см. README в main.tf)
+.terraform/
+terraform.tfstate
+terraform.tfstate.backup
+*.tfplan
+terraform.tfvars
+*.auto.tfvars

@@ -1,0 +1,60 @@
+# Bulwark Webmail (полная версия) — веб-интерфейс на https://m.example.com, ходит в Stalwart по JMAP (https://mail.example.com).
+# Секрет bulwark-session (SESSION_SECRET) создаёт install.sh. JMAP_SERVER_URL задан -> мастер первичной настройки не показывается.
+# Образ: ghcr.io/bulwarkmail/webmail:${BULWARK_VERSION} (BULWARK_VERSION в cluster.env). OAuth включается после регистрации клиента в Stalwart.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: bulwark-data, namespace: mail}
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources: {requests: {storage: 1Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: bulwark, namespace: mail}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: bulwark}}
+  template:
+    metadata: {labels: {app: bulwark}}
+    spec:
+      nodeSelector: {role: mail}
+      tolerations: [{key: role, operator: Equal, value: mail, effect: NoSchedule}]
+      securityContext: {runAsUser: 1001, runAsGroup: 65533, fsGroup: 65533, runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      initContainers:
+      - name: dirs
+        image: ghcr.io/bulwarkmail/webmail:${BULWARK_VERSION}
+        command: [sh, -c, "mkdir -p /app/data/admin /app/data/admin-state /app/data/settings /app/data/telemetry"]
+        securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        volumeMounts: [{name: data, mountPath: /app/data}]
+      containers:
+      - name: bulwark
+        image: ghcr.io/bulwarkmail/webmail:${BULWARK_VERSION}
+        env:
+        - {name: JMAP_SERVER_URL, value: "https://mail.example.com"}
+        - {name: APP_NAME, value: "Homelab Mail"}
+        # вход через OAuth Stalwart (клиент bulwark регистрирует stalwart-configure.py); форму логин/пароль оставляем (OAUTH_ONLY не задан)
+        - {name: OAUTH_ENABLED, value: "true"}
+        - {name: OAUTH_CLIENT_ID, value: "bulwark"}
+        - name: SESSION_SECRET
+          valueFrom: {secretKeyRef: {name: bulwark-session, key: session-secret}}
+        ports: [{name: http, containerPort: 3000}]
+        securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        volumeMounts: [{name: data, mountPath: /app/data}]
+        readinessProbe:                   # НЕ tcpSocket: kubelet стучится на ОСНОВНОЙ IP пода (nodeIP v6 первым -> IPv6), а Next.js слушает только 0.0.0.0:3000 -> проба никогда не проходила (503 на m.example.com).
+          exec: {command: [nc, -z, -w, "2", 127.0.0.1, "3000"]}   # exec внутри контейнера по 127.0.0.1 от семейства IP пода не зависит
+          periodSeconds: 10
+          timeoutSeconds: 5
+        resources:
+          requests: {cpu: 50m, memory: 128Mi}
+          limits: {memory: 512Mi}
+      volumes:
+      - {name: data, persistentVolumeClaim: {claimName: bulwark-data}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: bulwark, namespace: mail}
+spec:
+  selector: {app: bulwark}
+  ports: [{name: http, port: 3000, targetPort: 3000}]

@@ -1,0 +1,10 @@
+# kube-state-metrics: состояние объектов Kubernetes (поды, деплойменты, PVC, сертификаты cert-manager и т.д.) -> метрики. Один под на nas.
+nodeSelector: {role: home}
+tolerations: [{key: home, operator: Exists}]
+prometheus:
+  monitor:
+    enabled: true
+    interval: 30s
+resources:
+  requests: {cpu: 20m, memory: 64Mi}
+  limits: {memory: 256Mi}

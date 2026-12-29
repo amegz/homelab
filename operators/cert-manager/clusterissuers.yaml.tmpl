@@ -1,0 +1,39 @@
+# Let's Encrypt, HTTP-01 через Gateway `public` (namespace gateway). Рендер: install.sh этой папки (ACME_EMAIL из cluster.env).
+# Для тестов использовать letsencrypt-staging (не доверенный CA, лимиты мягче), боевые лимиты жёсткие.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata: {name: letsencrypt-staging}
+spec:
+  acme:
+    server: https://acme-staging-v02.api.letsencrypt.org/directory
+    email: ${ACME_EMAIL}
+    privateKeySecretRef: {name: letsencrypt-staging-account}
+    solvers:
+    - http01:
+        gatewayHTTPRoute:
+          parentRefs:
+          - {kind: Gateway, name: public, namespace: gateway, sectionName: http}
+          # solver-под создаётся cert-manager'ом сам, без tolerations: при taints нод role=mail/git он зависал в Pending (503 на проверке,
+          # продления сертификатов молча ломались бы). Терпит любой role.
+          podTemplate:
+            spec:
+              tolerations: [{key: role, operator: Exists}]
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata: {name: letsencrypt-prod}
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    email: ${ACME_EMAIL}
+    privateKeySecretRef: {name: letsencrypt-prod-account}
+    solvers:
+    - http01:
+        gatewayHTTPRoute:
+          parentRefs:
+          - {kind: Gateway, name: public, namespace: gateway, sectionName: http}
+          # solver-под создаётся cert-manager'ом сам, без tolerations: при taints нод role=mail/git он зависал в Pending (503 на проверке,
+          # продления сертификатов молча ломались бы). Терпит любой role.
+          podTemplate:
+            spec:
+              tolerations: [{key: role, operator: Exists}]

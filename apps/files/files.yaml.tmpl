@@ -1,0 +1,133 @@
+# Файловый менеджер и SFTP для tank (SFTPGo на ноде `nas`) + TCP-вход на n3. ШАБЛОН: рендер lib/common.sh (cluster.env).
+#
+# Что где:
+#   * sftpgo (nas, role=home): SFTP на $SFTP_PORT (hostPort: LAN 192.0.2.10:2222 и IPv6 ноды напрямую) и веб-клиент :8080 (за Gateway, вход OIDC через GitLab). tank смонтирован НА ЗАПИСЬ (/var/mnt/tank -> /tank),
+#     процесс под root, чтобы менять файлы любых владельцев (на tank смесь 1000/1001/101:248/root); новые файлы получают root (uid/gid 0 = «без смены владельца»).
+#     Состояние (БД SQLite, ключи хоста) — /var/lib/sftpgo-state на NVMe ноды (ключи хоста держим стабильными: иначе у клиентов «host key changed»).
+#   * pre-login hook (sidecar, apps/files/hook/hook.py): создаёт/обновляет пользователей и берёт их ключи из GitLab при каждом входе; пускает только SFTP_USERS.
+#   * sftp-edge (n3, role=git): haproxy, hostPort $SFTP_PORT на публичном IP n3 -> Service sftpgo (через туннель на nas), PROXY protocol v2 несёт IP клиента.
+#     Почему не Gateway: Envoy у нас на hostNetwork, TCPRoute/UDPRoute в этом режиме не работают (трафик идёт в NodePort), и CRD TCPRoute не установлен.
+#     Почему не LoadBalancer: IP n3 занят gitlab-ssh (:22); общий IP требует sharing-key в прод-сервисе GitLab, а externalTrafficPolicy Local невозможен (бэкенд на nas) -> терялся бы IP клиента.
+# Админка SFTPGo (вход админа, пользователи, шары) — только на 127.0.0.1:8081 внутри пода:  kubectl -n files port-forward deploy/sftpgo 8081:8081  (пароль — Secret sftpgo-admin).
+apiVersion: v1
+kind: Service
+metadata: {name: sftpgo, namespace: files}
+spec:
+  selector: {app: sftpgo}
+  ipFamilyPolicy: SingleStack
+  ipFamilies: [IPv6]          # как у Plex: pod-IP достижим с любой ноды (haproxy на n3, Envoy)
+  ports:
+  - {name: http, port: 8080, targetPort: 8080}
+  - {name: sftp, port: ${SFTP_PORT}, targetPort: ${SFTP_PORT}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: sftpgo, namespace: files}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: sftpgo}}
+  template:
+    metadata: {labels: {app: sftpgo}}
+    spec:
+      nodeSelector: {role: home}
+      tolerations: [{key: home, operator: Exists, effect: NoSchedule}]
+      automountServiceAccountToken: false
+      initContainers:
+      - name: host-keys
+        # Чистый редеплой (пустое состояние на NVMe): возвращаем ключи хоста из Secret sftpgo-host-keys (apps/files/host-keys.yaml, save-host-keys.sh), чтобы отпечаток сервера не менялся.
+        # Существующие ключи не трогаем; нет Secret (optional) — SFTPGo создаст новые сам.
+        image: docker.io/library/busybox:1.36
+        command:
+        - sh
+        - -c
+        - |
+          for k in id_rsa id_ecdsa id_ed25519; do
+            if [ -f /keys/$k ] && [ ! -f /state/$k ]; then cp /keys/$k /state/$k && chmod 600 /state/$k && echo "ключ хоста $k восстановлен из Secret"; fi
+          done
+        volumeMounts:
+        - {name: state, mountPath: /state}
+        - {name: host-keys, mountPath: /keys, readOnly: true}
+      - name: wait-tank
+        image: docker.io/library/busybox:1.36
+        # без пула каталог /var/mnt/tank пуст: SFTPGo создал бы «пользовательские» каталоги на NVMe и клиенты залили бы файлы не туда
+        command: [sh, -c, "test -d /tank/Video && test -d /tank/Music && echo 'tank на месте' || { echo 'tank не смонтирован или пуст — SFTPGo не стартует'; exit 1; }"]
+        volumeMounts: [{name: tank, mountPath: /tank, readOnly: true, mountPropagation: HostToContainer}]
+      containers:
+      - name: sftpgo
+        image: ghcr.io/drakkan/sftpgo:${SFTPGO_VERSION}
+        command: [sftpgo, serve, --config-dir, /var/lib/sftpgo, --config-file, /etc/sftpgo-cfg/sftpgo.json]
+        env:
+        - {name: SFTPGO_LOG_LEVEL, value: info}
+        - {name: SFTPGO_DEFAULT_ADMIN_USERNAME, valueFrom: {secretKeyRef: {name: sftpgo-admin, key: username}}}
+        - {name: SFTPGO_DEFAULT_ADMIN_PASSWORD, valueFrom: {secretKeyRef: {name: sftpgo-admin, key: password}}}
+        - {name: SFTPGO_TELEMETRY__BIND_PORT, value: "10000"}      # /metrics для VictoriaMetrics (PodMonitor ниже); только внутри сети подов. «[::]» (в скобках: SFTPGo клеит адрес:порт) — и IPv4, и IPv6, адрес пода у нас IPv6
+        - {name: SFTPGO_TELEMETRY__BIND_ADDRESS, value: "[::]"}
+        - {name: SFTPGO_HTTPD__BINDINGS__0__OIDC__CLIENT_ID, valueFrom: {secretKeyRef: {name: oauth2-proxy, key: client-id}}}          # то же OAuth-приложение GitLab, что у oauth2-proxy (копия секрета: lib/sso.sh sso_secret)
+        - {name: SFTPGO_HTTPD__BINDINGS__0__OIDC__CLIENT_SECRET, valueFrom: {secretKeyRef: {name: oauth2-proxy, key: client-secret}}}
+        ports:
+        - {name: sftp, containerPort: ${SFTP_PORT}, hostPort: ${SFTP_PORT}, protocol: TCP}     # LAN/IPv6 ноды напрямую. 2222 вне диапазона NodePort (30000-32767), где Cilium hostPort игнорирует
+        - {name: http, containerPort: 8080}
+        - {name: metrics, containerPort: 10000}
+        securityContext: {runAsUser: 0, runAsNonRoot: false, allowPrivilegeEscalation: false}
+        volumeMounts:
+        - {name: state, mountPath: /var/lib/sftpgo}
+        - {name: config, mountPath: /etc/sftpgo-cfg, readOnly: true}
+        - {name: tank, mountPath: /tank, mountPropagation: HostToContainer}      # НА ЗАПИСЬ; HostToContainer: чтобы были видны .zfs/snapshot (автомонтирование снимков)
+        startupProbe: {httpGet: {path: /healthz, port: 8080}, periodSeconds: 5, failureThreshold: 36}
+        readinessProbe: {httpGet: {path: /healthz, port: 8080}, periodSeconds: 20, timeoutSeconds: 5}
+        resources:
+          requests: {cpu: 100m, memory: 256Mi}
+          limits: {memory: 2Gi}
+      - name: hook
+        image: docker.io/library/python:${FILES_PYTHON}
+        command: [python, -u, /hook/hook.py]
+        env:
+        - {name: ALLOWED_USERS, value: "${SFTP_USERS}"}
+        - {name: KEYS_URL, value: "https://${GIT_FQDN}/{user}.keys"}
+        - {name: HOME_DIR, value: /tank}
+        securityContext: {runAsUser: 65534, runAsNonRoot: true, allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+        volumeMounts: [{name: hook, mountPath: /hook, readOnly: true}]
+        resources:
+          requests: {cpu: 10m, memory: 32Mi}
+          limits: {memory: 128Mi}
+      volumes:
+      - {name: state, hostPath: {path: /var/lib/sftpgo-state, type: DirectoryOrCreate}}
+      - {name: host-keys, secret: {secretName: sftpgo-host-keys, optional: true, defaultMode: 0400}}
+      - {name: config, configMap: {name: sftpgo-config}}
+      - {name: hook, configMap: {name: sftpgo-hook}}
+      - {name: tank, hostPath: {path: /var/mnt/tank, type: Directory}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: sftp-edge, namespace: files}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}      # hostPort на единственной ноде n3: при RollingUpdate новый под ждал бы порт, занятый старым
+  selector: {matchLabels: {app: sftp-edge}}
+  template:
+    metadata: {labels: {app: sftp-edge}}
+    spec:
+      nodeSelector: {role: git}
+      tolerations: [{key: role, operator: Exists}]
+      automountServiceAccountToken: false
+      containers:
+      - name: haproxy
+        image: docker.io/library/haproxy:${HAPROXY_VERSION}
+        ports: [{name: sftp, containerPort: ${SFTP_PORT}, hostPort: ${SFTP_PORT}, protocol: TCP}]     # публичный IP n3 (IPv4 и IPv6), клиентский IP сохраняется
+        volumeMounts: [{name: cfg, mountPath: /usr/local/etc/haproxy, readOnly: true}]
+        securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        readinessProbe: {tcpSocket: {port: ${SFTP_PORT}}, periodSeconds: 20}
+        resources:
+          requests: {cpu: 10m, memory: 16Mi}
+          limits: {memory: 128Mi}
+      volumes:
+      - {name: cfg, configMap: {name: sftp-edge-config}}
+---
+# Метрики SFTPGo (сессии, передача, ошибки входа) -> VictoriaMetrics (apps/monitoring). Нужны CRD PodMonitor (operators/prometheus-crds).
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata: {name: sftpgo, namespace: files}
+spec:
+  selector: {matchLabels: {app: sftpgo}}
+  podMetricsEndpoints: [{port: metrics, path: /metrics, interval: 30s}]

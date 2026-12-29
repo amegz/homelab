@@ -1,0 +1,1304 @@
+# Дашборды и правила алертов базового кластера (ноды, поды и namespace, control plane); папка Grafana f-cluster.
+# СГЕНЕРИРОВАНО kube/dashboards/dashboards.py (python3 -I kube/dashboards/dashboards.py) — руками не править.
+# Применяет apps/monitoring/dashboards.sh.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaAlertRuleGroup
+metadata:
+  name: k8s-nodes
+  namespace: monitoring
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  folderUID: f-cluster
+  interval: 1m
+  name: k8s-nodes
+  rules:
+  - uid: k8s-node-not-ready
+    title: Нода не Ready
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: Нода {{ $labels.node }} не Ready уже 10 минут
+      description: 'Kubernetes считает ноду недоступной (kubelet не отвечает или нода выключена). nas и n3 иногда перезагружаются планово — если это не так: `talosctl -n <ip> health` и `kubectl describe node {{ $labels.node }}`. Рабочие нагрузки на ней не работают.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: &id001
+          type: prometheus
+          uid: victoriametrics
+        expr: (kube_node_status_condition{condition="Ready",status="true"} == 0) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: k8s-node-mem-low
+    title: Мало доступной памяти
+    condition: C
+    for: 15m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: На ноде {{ $labels.nodename }} доступно меньше 5% памяти
+      description: MemAvailable ниже 5% уже 15 минут (свопа нет). Посмотреть топ потребителей на дашборде «Поды и namespace», `kubectl top pod -A --sort-by=memory`; при необходимости уменьшить нагрузку или лимиты. На n3 (8 ГБ, GitLab ~4 ГБ) штатно 6–9%, порог 5% стоит чуть ниже (был 10% — алерт висел постоянно, правка 12.11); критический порог — 4%. Настоящее лечение для n3 — сервер на 16 ГБ.
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: ((node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.05) * on(instance) group_left(nodename) node_uname_info) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: k8s-node-mem-critical
+    title: Критически мало памяти
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: На ноде {{ $labels.nodename }} осталось меньше 4% памяти — скоро OOM
+      description: 'Доступно меньше 4% памяти: ядро вот-вот начнёт убивать процессы (на m это может быть etcd или apiserver). Срочно найти и остановить прожорливый pod: `kubectl top pod -A --sort-by=memory`.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: ((node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.04) * on(instance) group_left(nodename) node_uname_info) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: k8s-node-oom-kill
+    title: OOM-kill на ноде
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: На ноде {{ $labels.nodename }} ядро убило процесс по нехватке памяти (OOM)
+      description: 'За последние 15 минут было OOM-убийство. Найти жертву: `talosctl -n <ip> dmesg | grep -i oom` и `kubectl get pods -A | grep -i oom`; поднять лимиты памяти или убрать виновника. У nas с загрузки уже 34 события — это счётчик, считаем только новые.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: ((increase(node_vmstat_oom_kill[15m]) > 0) * on(instance) group_left(nodename) node_uname_info) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: k8s-disk-warn
+    title: Диск заполнен более 85%
+    condition: C
+    for: 15m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: Диск {{ $labels.mountpoint }} на ноде {{ $labels.nodename }} заполнен более чем на 85%
+      description: 'Свободно меньше 15% на разделе ({{ $labels.device }}). Чистить: неиспользуемые образы (`talosctl -n <ip> image list`), логи, тома Longhorn на /var/mnt/longhorn. На m раздел /var содержит etcd — не доводить. ZFS tank в это правило не входит.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: ((node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|rootfs|devtmpfs|ramfs|zfs"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|rootfs|devtmpfs|ramfs|zfs"} < 0.15) * on(instance) group_left(nodename) node_uname_info) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: k8s-inode-warn
+    title: Inode заполнены более 85%
+    condition: C
+    for: 15m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: Inode {{ $labels.mountpoint }} на ноде {{ $labels.nodename }} заполнены более чем на 85%
+      description: 'Заканчиваются файловые дескрипторы ФС (inode): новые файлы создать не получится при свободном месте. Обычно виноваты миллионы мелких файлов (кэш, логи, снимки). Найти каталог и очистить.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: ((node_filesystem_files_free{fstype!~"tmpfs|overlay|squashfs|rootfs|devtmpfs|ramfs|zfs"} / node_filesystem_files{fstype!~"tmpfs|overlay|squashfs|rootfs|devtmpfs|ramfs|zfs"} < 0.15 and node_filesystem_files{fstype!~"tmpfs|overlay|squashfs|rootfs|devtmpfs|ramfs|zfs"} > 0) * on(instance) group_left(nodename) node_uname_info) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: k8s-disk-crit
+    title: Диск заполнен более 92%
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: Диск {{ $labels.mountpoint }} на ноде {{ $labels.nodename }} заполнен более чем на 92%
+      description: 'Свободно меньше 8% на разделе ({{ $labels.device }}). Чистить: неиспользуемые образы (`talosctl -n <ip> image list`), логи, тома Longhorn на /var/mnt/longhorn. На m раздел /var содержит etcd — не доводить. ZFS tank в это правило не входит.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: ((node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|rootfs|devtmpfs|ramfs|zfs"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|rootfs|devtmpfs|ramfs|zfs"} < 0.08) * on(instance) group_left(nodename) node_uname_info) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: k8s-inode-crit
+    title: Inode заполнены более 92%
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: Inode {{ $labels.mountpoint }} на ноде {{ $labels.nodename }} заполнены более чем на 92%
+      description: 'Заканчиваются файловые дескрипторы ФС (inode): новые файлы создать не получится при свободном месте. Обычно виноваты миллионы мелких файлов (кэш, логи, снимки). Найти каталог и очистить.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: ((node_filesystem_files_free{fstype!~"tmpfs|overlay|squashfs|rootfs|devtmpfs|ramfs|zfs"} / node_filesystem_files{fstype!~"tmpfs|overlay|squashfs|rootfs|devtmpfs|ramfs|zfs"} < 0.08 and node_filesystem_files{fstype!~"tmpfs|overlay|squashfs|rootfs|devtmpfs|ramfs|zfs"} > 0) * on(instance) group_left(nodename) node_uname_info) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: k8s-psi-cpu
+    title: Устойчивое давление на процессор
+    condition: C
+    for: 20m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: На ноде {{ $labels.nodename }} задачи >60% времени ждут процессор
+      description: PSI CPU выше 60% 20 минут подряд (у m в норме ~20%). Нода перегружена — смотреть топ pod'ов по CPU на дашборде «Поды и namespace»; на m — не запускать там лишнего. Это деградация, а не фон.
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: ((rate(node_pressure_cpu_waiting_seconds_total[10m]) > 0.6) * on(instance) group_left(nodename) node_uname_info) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: k8s-psi-memory
+    title: Устойчивое давление на память
+    condition: C
+    for: 15m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: На ноде {{ $labels.nodename }} задачи >15% времени ждут память
+      description: PSI memory в норме около нуля; значение выше 15% означает постоянный реклейм/рефолты и скорый OOM. Проверить топ pod'ов по памяти и MemAvailable, снизить нагрузку.
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: ((rate(node_pressure_memory_waiting_seconds_total[10m]) > 0.15) * on(instance) group_left(nodename) node_uname_info) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: k8s-psi-io
+    title: Устойчивое давление на диск
+    condition: C
+    for: 20m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: На ноде {{ $labels.nodename }} задачи >50% времени ждут диск
+      description: 'PSI io выше 50% 20 минут (у m фон 10–30%). Диск насыщен: на m это бьёт по etcd и apiserver, на nas смотреть scrub/resilver ZFS, бэкапы и ВМки. Дашборд «Ноды» → «Диски».'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: ((rate(node_pressure_io_waiting_seconds_total[10m]) > 0.5) * on(instance) group_left(nodename) node_uname_info) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  resyncPeriod: 30m
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaAlertRuleGroup
+metadata:
+  name: k8s-workloads
+  namespace: monitoring
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  folderUID: f-cluster
+  interval: 1m
+  name: k8s-workloads
+  rules:
+  - uid: k8s-pod-crashloop
+    title: Pod в CrashLoopBackOff
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: Pod {{ $labels.exported_namespace }}/{{ $labels.exported_pod }} в CrashLoopBackOff
+      description: Контейнер {{ $labels.exported_container }} постоянно падает уже 10 минут. `kubectl -n {{ $labels.exported_namespace }} logs {{ $labels.exported_pod }} --previous` и `describe pod`.
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: &id001
+          type: prometheus
+          uid: victoriametrics
+        expr: (kube_pod_container_status_waiting_reason{reason="CrashLoopBackOff"} == 1) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: k8s-pod-restarts
+    title: Частые рестарты контейнера
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: Контейнер {{ $labels.exported_namespace }}/{{ $labels.exported_pod }} ({{ $labels.exported_container }}) перезапускается чаще 5 раз в час
+      description: Фон операторов (CDI, KubeVirt, VM, Grafana) — до 4 рестартов в час из-за медленного etcd; больше 5 — уже что-то другое. Смотреть логи `--previous` и причину выхода (OOMKilled, Error).
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (increase(kube_pod_container_status_restarts_total[1h]) > 5) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: k8s-pod-not-ready
+    title: Pod не Ready
+    condition: C
+    for: 15m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: Pod {{ $labels.exported_namespace }}/{{ $labels.exported_pod }} не Ready 15 минут
+      description: 'Pod запущен/ожидает, но не готов принимать трафик: проба готовности, Pending без ресурсов или образ не тянется. `kubectl -n {{ $labels.exported_namespace }} describe pod {{ $labels.exported_pod }}`.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (kube_pod_status_ready{condition="false"} == 1 and on(uid) kube_pod_status_phase{phase=~"Running|Pending"} == 1) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: k8s-workload-unavailable
+    title: Deployment/DaemonSet/StatefulSet недоступен
+    condition: C
+    for: 15m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: '{{ $labels.exported_namespace }}/{{ $labels.workload }}: есть недоступные реплики 15 минут'
+      description: Часть реплик не готова. `kubectl -n {{ $labels.exported_namespace }} get pods` и `rollout status`. Если выкатка намеренно зависла (например, на `nas` нет места для нового pod) — довести или откатить.
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (label_replace(kube_deployment_status_replicas_unavailable > 0, "workload", "deployment/$1", "deployment", "(.*)") or label_replace(kube_daemonset_status_number_unavailable > 0, "workload", "daemonset/$1", "daemonset", "(.*)") or label_replace(kube_statefulset_replicas - kube_statefulset_status_replicas_ready > 0, "workload", "statefulset/$1", "statefulset", "(.*)")) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: k8s-pvc-warn
+    title: PVC заполнен более 85%
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: PVC {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} заполнен более чем на 85%
+      description: Том почти полон (по данным kubelet). Расширить PVC (`kubectl patch pvc … spec.resources.requests.storage`; Longhorn расширяет онлайн) или почистить данные. Для GitLab/почты/БД это риск остановки сервиса.
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (1 - kubelet_volume_stats_available_bytes / kubelet_volume_stats_capacity_bytes > 0.85) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: k8s-pvc-crit
+    title: PVC заполнен более 95%
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: PVC {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} заполнен более чем на 95%
+      description: Том почти полон (по данным kubelet). Расширить PVC (`kubectl patch pvc … spec.resources.requests.storage`; Longhorn расширяет онлайн) или почистить данные. Для GitLab/почты/БД это риск остановки сервиса.
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (1 - kubelet_volume_stats_available_bytes / kubelet_volume_stats_capacity_bytes > 0.95) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: k8s-job-failed
+    title: Job завершился с ошибкой
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: Job {{ $labels.exported_namespace }}/{{ $labels.job_name }} упал
+      description: Задание исчерпало попытки без успешного завершения. `kubectl -n {{ $labels.exported_namespace }} logs job/{{ $labels.job_name }}`; после разбора удалить Job (для CronJob — дождаться следующего запуска).
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (kube_job_status_failed > 0 unless on(exported_namespace, job_name) (kube_job_complete{condition="true"} == 1)) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  resyncPeriod: 30m
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaAlertRuleGroup
+metadata:
+  name: k8s-controlplane
+  namespace: monitoring
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  folderUID: f-cluster
+  interval: 1m
+  name: k8s-controlplane
+  rules:
+  - uid: k8s-etcd-no-leader
+    title: У etcd нет лидера
+    condition: C
+    for: 3m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: etcd на {{ $labels.node }} без лидера
+      description: 'Без лидера etcd не принимает записи — кластер замер. Срочно: `talosctl -n 2001:db8:2:1::2 service etcd`, `talosctl logs etcd`, место на /var и ошибки диска. Перед любыми действиями — `talosctl etcd snapshot`.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: &id001
+          type: prometheus
+          uid: victoriametrics
+        expr: (etcd_server_has_leader == 0) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: k8s-etcd-fsync-slow
+    title: 'etcd: медленный fsync'
+    condition: C
+    for: 15m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'etcd: fsync p99 выше 1,5 с уже 15 минут'
+      description: 'Диск ноды m не успевает за etcd (базовый фон p99 — 0,3–0,9 с, порог выше обычного). Следствия: таймауты apiserver, рестарты операторов, потеря lease. Проверить PSI io и загрузку диска m (дашборд «Ноды»), остановить тяжёлые операции ввода-вывода на m.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (histogram_quantile(0.99, sum by (le)(rate(etcd_disk_wal_fsync_duration_seconds_bucket[15m]))) > 1.5) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: k8s-etcd-db-warn
+    title: БД etcd занимает более 70% квоты
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: БД etcd занимает более 70% квоты (2 ГиБ)
+      description: При достижении квоты etcd перейдёт в режим только чтения (alarm NOSPACE). Снять снимок `talosctl etcd snapshot`, выполнить `talosctl etcd defrag`, найти причину роста (много объектов, события, CRD).
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (etcd_mvcc_db_total_size_in_bytes / etcd_server_quota_backend_bytes > 0.7) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: k8s-etcd-db-crit
+    title: БД etcd занимает более 90% квоты
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: БД etcd занимает более 90% квоты (2 ГиБ)
+      description: При достижении квоты etcd перейдёт в режим только чтения (alarm NOSPACE). Снять снимок `talosctl etcd snapshot`, выполнить `talosctl etcd defrag`, найти причину роста (много объектов, события, CRD).
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (etcd_mvcc_db_total_size_in_bytes / etcd_server_quota_backend_bytes > 0.9) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: k8s-apiserver-5xx
+    title: apiserver отвечает ошибками 5xx
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: Более 5% запросов к apiserver заканчиваются 5xx
+      description: 'Обычно это таймауты из-за etcd (фон — до 1%). Смотреть дашборд «Control plane»: fsync etcd, ресурсы с 5xx. `kubectl get --raw /readyz?verbose` и логи kube-apiserver на m.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (sum(rate(apiserver_request_total{code=~"5.."}[10m])) / sum(rate(apiserver_request_total[10m])) > 0.05) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: k8s-apiserver-latency
+    title: apiserver отвечает слишком медленно
+    condition: C
+    for: 15m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'apiserver: p99 задержки запросов выше 8 с уже 15 минут'
+      description: 'Базовый фон на m — 2–5 с (медленный etcd), порог выбран выше. Выше 8 с — деградация: проверить etcd fsync, PSI CPU/IO на m, не запущено ли тяжёлое (массовый LIST, бэкап) на ноде m.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (histogram_quantile(0.99, sum by (le)(rate(apiserver_request_duration_seconds_bucket{verb!~"WATCH|CONNECT|LIST"}[15m]))) > 8) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  resyncPeriod: 30m

@@ -1,0 +1,423 @@
+{
+  "_comment": "Что отслеживать. env — переменная в cluster.env (текущая версия берётся оттуда). source: github (releases репозитория), helm (чарт на artifacthub.io; notes — откуда брать текст релиза), docker_tags (теги на Docker Hub), plex (plex.tv). tag_regex — версия в группе 1 (по умолчанию ^v?(\\d+(?:\\.\\d+)+)$). current_regex — как вынуть версию из значения cluster.env. patch_is_minor — когда главная версия проекта живёт в третьем числе. hint — наши особенности: модель видит его вместе с changelog. Не отслеживаются (идут следом): IMMICH_CLI_VERSION (= Immich), ALPINE_K8S_VERSION (= Kubernetes).",
+  "items": [
+    {
+      "id": "talos",
+      "name": "Talos Linux",
+      "env": "TALOS_VERSION",
+      "source": {
+        "type": "github",
+        "repo": "siderolabs/talos"
+      },
+      "hint": ""
+    },
+    {
+      "id": "kubernetes",
+      "name": "Kubernetes",
+      "env": "K8S_VERSION",
+      "source": {
+        "type": "github",
+        "repo": "kubernetes/kubernetes",
+        "changelog": {
+          "path": "CHANGELOG/CHANGELOG-{major}.{minor}.md",
+          "branch": "master"
+        }
+      },
+      "hint": ""
+    },
+    {
+      "id": "cilium",
+      "name": "Cilium",
+      "env": "CILIUM_VERSION",
+      "source": {
+        "type": "github",
+        "repo": "cilium/cilium"
+      },
+      "hint": ""
+    },
+    {
+      "id": "longhorn",
+      "name": "Longhorn",
+      "env": "LONGHORN_VERSION",
+      "source": {
+        "type": "github",
+        "repo": "longhorn/longhorn"
+      },
+      "hint": ""
+    },
+    {
+      "id": "gateway-api",
+      "name": "Gateway API (CRD)",
+      "env": "GATEWAY_API_VERSION",
+      "source": {
+        "type": "github",
+        "repo": "kubernetes-sigs/gateway-api"
+      },
+      "hint": ""
+    },
+    {
+      "id": "cert-manager",
+      "name": "cert-manager",
+      "env": "CERT_MANAGER_VERSION",
+      "source": {
+        "type": "github",
+        "repo": "cert-manager/cert-manager"
+      },
+      "hint": ""
+    },
+    {
+      "id": "cnpg",
+      "name": "CloudNativePG (чарт)",
+      "env": "CNPG_VERSION",
+      "source": {
+        "type": "helm",
+        "repo": "cloudnative-pg",
+        "chart": "cloudnative-pg",
+        "notes": {
+          "github": "cloudnative-pg/cloudnative-pg",
+          "tag": "v{app_version}"
+        }
+      },
+      "hint": ""
+    },
+    {
+      "id": "metrics-server",
+      "name": "metrics-server (чарт)",
+      "env": "METRICS_SERVER_VERSION",
+      "source": {
+        "type": "helm",
+        "repo": "metrics-server",
+        "chart": "metrics-server",
+        "notes": {
+          "github": "kubernetes-sigs/metrics-server",
+          "tag": "v{app_version}"
+        }
+      },
+      "hint": ""
+    },
+    {
+      "id": "stalwart",
+      "name": "Stalwart (почта)",
+      "env": "STALWART_VERSION",
+      "source": {
+        "type": "github",
+        "repo": "stalwartlabs/stalwart"
+      },
+      "hint": ""
+    },
+    {
+      "id": "bulwark",
+      "name": "Bulwark (веб-почта)",
+      "env": "BULWARK_VERSION",
+      "source": {
+        "type": "github",
+        "repo": "bulwarkmail/webmail"
+      },
+      "hint": ""
+    },
+    {
+      "id": "gitlab",
+      "name": "GitLab EE",
+      "env": "GITLAB_VERSION",
+      "source": {
+        "type": "docker_tags",
+        "image": "gitlab/gitlab-ee",
+        "tag_regex": "^(\\d+\\.\\d+\\.\\d+)-ee\\.0$"
+      },
+      "link": "https://about.gitlab.com/releases/categories/releases/",
+      "hint": ""
+    },
+    {
+      "id": "plex",
+      "name": "Plex Media Server",
+      "env": "PLEX_VERSION",
+      "source": {
+        "type": "plex"
+      },
+      "link": "https://forums.plex.tv/t/plex-media-server/30447",
+      "hint": ""
+    },
+    {
+      "id": "openzfs",
+      "name": "OpenZFS (расширение Talos)",
+      "env": "ZFS_EXT_VERSION",
+      "current_regex": "^(\\d+\\.\\d+\\.\\d+)-",
+      "source": {
+        "type": "github",
+        "repo": "openzfs/zfs",
+        "tag_regex": "^zfs-(\\d+\\.\\d+\\.\\d+)$"
+      },
+      "hint": ""
+    },
+    {
+      "id": "sftpgo",
+      "name": "SFTPGo",
+      "env": "SFTPGO_VERSION",
+      "source": {
+        "type": "github",
+        "repo": "drakkan/sftpgo"
+      },
+      "hint": ""
+    },
+    {
+      "id": "haproxy",
+      "name": "HAProxy",
+      "env": "HAPROXY_VERSION",
+      "source": {
+        "type": "github",
+        "repo": "haproxy/haproxy",
+        "tag_regex": "^v(\\d+\\.\\d+\\.\\d+)$"
+      },
+      "link": "https://www.haproxy.org/download/",
+      "hint": ""
+    },
+    {
+      "id": "syncthing",
+      "name": "Syncthing",
+      "env": "SYNCTHING_VERSION",
+      "source": {
+        "type": "github",
+        "repo": "syncthing/syncthing"
+      },
+      "hint": ""
+    },
+    {
+      "id": "kubevirt",
+      "name": "KubeVirt",
+      "env": "KUBEVIRT_VERSION",
+      "source": {
+        "type": "github",
+        "repo": "kubevirt/kubevirt"
+      },
+      "hint": ""
+    },
+    {
+      "id": "cdi",
+      "name": "CDI (containerized-data-importer)",
+      "env": "CDI_VERSION",
+      "source": {
+        "type": "github",
+        "repo": "kubevirt/containerized-data-importer"
+      },
+      "hint": ""
+    },
+    {
+      "id": "local-path",
+      "name": "local-path-provisioner",
+      "env": "LOCAL_PATH_VERSION",
+      "source": {
+        "type": "github",
+        "repo": "rancher/local-path-provisioner"
+      },
+      "hint": ""
+    },
+    {
+      "id": "kubevirt-manager",
+      "name": "kubevirt-manager",
+      "env": "KUBEVIRT_MANAGER_VERSION",
+      "source": {
+        "type": "github",
+        "repo": "kubevirt-manager/kubevirt-manager"
+      },
+      "hint": ""
+    },
+    {
+      "id": "oauth2-proxy",
+      "name": "oauth2-proxy",
+      "env": "OAUTH2_PROXY_VERSION",
+      "source": {
+        "type": "github",
+        "repo": "oauth2-proxy/oauth2-proxy"
+      },
+      "hint": ""
+    },
+    {
+      "id": "prom-crds",
+      "name": "prometheus-operator-crds (чарт)",
+      "env": "PROM_CRDS_VERSION",
+      "source": {
+        "type": "helm",
+        "repo": "prometheus-community",
+        "chart": "prometheus-operator-crds",
+        "notes": {
+          "github": "prometheus-community/helm-charts",
+          "tag": "prometheus-operator-crds-{version}",
+          "readme": "charts/{chart}/README.md"
+        }
+      },
+      "hint": ""
+    },
+    {
+      "id": "vm-operator",
+      "name": "victoria-metrics-operator (чарт)",
+      "env": "VM_OPERATOR_VERSION",
+      "source": {
+        "type": "helm",
+        "repo": "victoriametrics",
+        "chart": "victoria-metrics-operator",
+        "notes": {
+          "github": "VictoriaMetrics/helm-charts",
+          "tag": "victoria-metrics-operator-{version}"
+        }
+      },
+      "hint": ""
+    },
+    {
+      "id": "victoriametrics",
+      "name": "VictoriaMetrics",
+      "env": "VM_VERSION",
+      "source": {
+        "type": "github",
+        "repo": "VictoriaMetrics/VictoriaMetrics",
+        "tag_regex": "^v(\\d+\\.\\d+\\.\\d+)$"
+      },
+      "hint": ""
+    },
+    {
+      "id": "grafana-operator",
+      "name": "grafana-operator",
+      "env": "GRAFANA_OPERATOR_VERSION",
+      "source": {
+        "type": "github",
+        "repo": "grafana/grafana-operator"
+      },
+      "hint": ""
+    },
+    {
+      "id": "grafana",
+      "name": "Grafana",
+      "env": "GRAFANA_VERSION",
+      "source": {
+        "type": "github",
+        "repo": "grafana/grafana"
+      },
+      "hint": ""
+    },
+    {
+      "id": "node-exporter",
+      "name": "prometheus-node-exporter (чарт)",
+      "env": "NODE_EXPORTER_CHART_VERSION",
+      "source": {
+        "type": "helm",
+        "repo": "prometheus-community",
+        "chart": "prometheus-node-exporter",
+        "notes": {
+          "github": "prometheus-community/helm-charts",
+          "tag": "prometheus-node-exporter-{version}",
+          "readme": "charts/{chart}/README.md"
+        }
+      },
+      "hint": ""
+    },
+    {
+      "id": "ksm",
+      "name": "kube-state-metrics (чарт)",
+      "env": "KSM_CHART_VERSION",
+      "source": {
+        "type": "helm",
+        "repo": "prometheus-community",
+        "chart": "kube-state-metrics",
+        "notes": {
+          "github": "prometheus-community/helm-charts",
+          "tag": "kube-state-metrics-{version}",
+          "readme": "charts/{chart}/README.md"
+        }
+      },
+      "hint": ""
+    },
+    {
+      "id": "smartctl",
+      "name": "prometheus-smartctl-exporter (чарт)",
+      "env": "SMARTCTL_EXPORTER_CHART_VERSION",
+      "source": {
+        "type": "helm",
+        "repo": "prometheus-community",
+        "chart": "prometheus-smartctl-exporter",
+        "notes": {
+          "github": "prometheus-community/helm-charts",
+          "tag": "prometheus-smartctl-exporter-{version}",
+          "readme": "charts/{chart}/README.md"
+        }
+      },
+      "hint": ""
+    },
+    {
+      "id": "zfs-exporter",
+      "name": "zfs_exporter",
+      "env": "ZFS_EXPORTER_VERSION",
+      "source": {
+        "type": "github",
+        "repo": "pdf/zfs_exporter"
+      },
+      "hint": ""
+    },
+    {
+      "id": "blackbox",
+      "name": "prometheus-blackbox-exporter (чарт)",
+      "env": "BLACKBOX_CHART_VERSION",
+      "source": {
+        "type": "helm",
+        "repo": "prometheus-community",
+        "chart": "prometheus-blackbox-exporter",
+        "notes": {
+          "github": "prometheus-community/helm-charts",
+          "tag": "prometheus-blackbox-exporter-{version}",
+          "readme": "charts/{chart}/README.md"
+        }
+      },
+      "hint": ""
+    },
+    {
+      "id": "plex-exporter",
+      "name": "plex-media-server-exporter",
+      "env": "PLEX_EXPORTER_VERSION",
+      "source": {
+        "type": "github",
+        "repo": "axsuul/plex-media-server-exporter"
+      },
+      "hint": ""
+    },
+    {
+      "id": "immich",
+      "name": "Immich",
+      "env": "IMMICH_VERSION",
+      "source": {
+        "type": "github",
+        "repo": "immich-app/immich"
+      },
+      "hint": ""
+    },
+    {
+      "id": "vectorchord",
+      "name": "VectorChord (БД Immich)",
+      "env": "IMMICH_DB_TAG",
+      "current_regex": "-(\\d+\\.\\d+\\.\\d+)$",
+      "source": {
+        "type": "github",
+        "repo": "tensorchord/VectorChord"
+      },
+      "hint": ""
+    },
+    {
+      "id": "valkey",
+      "name": "Valkey",
+      "env": "VALKEY_VERSION",
+      "source": {
+        "type": "github",
+        "repo": "valkey-io/valkey"
+      },
+      "hint": ""
+    },
+    {
+      "id": "claude-code",
+      "name": "Claude Code (образ отчёта)",
+      "env": "CLAUDE_CODE_VERSION",
+      "patch_is_minor": true,
+      "source": {
+        "type": "github",
+        "repo": "anthropics/claude-code"
+      },
+      "hint": ""
+    }
+  ]
+}

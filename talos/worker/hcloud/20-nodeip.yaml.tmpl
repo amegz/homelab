@@ -1,0 +1,7 @@
+# IPv6 первым в адресах ноды (единообразно с m и nas-lab). Подключается install.sh, если заданы W_V4 и W_V6 (адреса ноды).
+apiVersion: v1alpha1
+kind: KubeNodeConfig
+nodeIP:
+  validSubnets:
+    - ${W_V6}/128
+    - ${W_V4}/32

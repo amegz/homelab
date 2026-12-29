@@ -1,0 +1,21 @@
+# Почтовые порты Stalwart наружу: LoadBalancer на IP ноды (пул Cilium LB IPAM, v4+v6).
+# externalTrafficPolicy: Local сохраняет реальный IP клиента (нужен SPF/DNSBL/автобану); под должен быть на ноде с публичным IP.
+# sharing-key: public — общий IP с остальными публичными сервисами. HTTP(S) идёт через Gateway (kube/gateway), не здесь.
+apiVersion: v1
+kind: Service
+metadata:
+  name: stalwart-mail
+  namespace: mail
+  annotations:
+    lbipam.cilium.io/sharing-key: public
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Local
+  ipFamilyPolicy: RequireDualStack
+  selector: {app: stalwart}
+  ports:
+  - {name: smtp,        port: 25,  targetPort: 25}
+  - {name: submissions, port: 465, targetPort: 465}
+  - {name: submission,  port: 587, targetPort: 587}
+  - {name: imaps,       port: 993, targetPort: 993}
+  - {name: imap,        port: 143, targetPort: 143}

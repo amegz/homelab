@@ -1,0 +1,18 @@
+#cloud-config
+# Rescue-режим лабы: live-окружение установщика Ubuntu с ssh для root (как загрузка с Ubuntu-флешки на реальном NAS).
+# Установка НЕ идёт: early-commands блокируются на `sleep infinity`. Подключение: ssh root@<адрес> (ключ ниже), потом restore-os.sh.
+autoinstall:
+  version: 1
+  refresh-installer:
+    update: false
+  locale: en_US.UTF-8
+  keyboard:
+    layout: us
+  early-commands:
+    - mkdir -p /root/.ssh && chmod 700 /root/.ssh
+    - echo 'ssh-ed25519 <YOUR_SSH_PUBLIC_KEY> user@host' > /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys
+    - sed -i 's/^#\?PermitRootLogin.*/PermitRootLogin prohibit-password/' /etc/ssh/sshd_config
+    - systemctl restart ssh
+    - modprobe zfs
+    - touch /run/rescue-ready
+    - sleep infinity

@@ -1,0 +1,71 @@
+# Алерты недельной проверки версий ПО (папка Grafana f-cluster). СГЕНЕРИРОВАНО apps/version-watch/dashboards.py — руками не править.
+# Применяет apps/monitoring/dashboards.sh.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaAlertRuleGroup
+metadata:
+  name: version-watch-alerts
+  namespace: version-watch
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  folderUID: f-cluster
+  interval: 1m
+  name: version-watch-alerts
+  rules:
+  - uid: version-watch-stale
+    title: Проверка версий ПО не приходит
+    condition: C
+    for: 30m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'Проверка версий ПО: нет успешного запуска больше 9 суток'
+      description: 'CronJob version-watch (среда 10:00 UTC) не завершался успешно. Проверить: kubectl -n version-watch get cronjob,job,pod; kubectl -n version-watch describe pod <под> (не тянется образ с registry.example.com — не истёк ли токен в Secret registry-pull? токен подписки в Secret claude-oauth? нода nas недоступна? CronJob приостановлен?); логи: kubectl -n version-watch logs job/<имя>. Пробный запуск: kubectl -n version-watch create job watch-test --from=cronjob/version-watch.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource:
+          type: prometheus
+          uid: victoriametrics
+        expr: ((time() - max(kube_cronjob_status_last_successful_time{exported_namespace="version-watch",cronjob="version-watch"}) > 777600) or ((time() - max(kube_cronjob_created{exported_namespace="version-watch",cronjob="version-watch"}) > 864000) unless on() max(kube_cronjob_status_last_successful_time{exported_namespace="version-watch",cronjob="version-watch"}))) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  resyncPeriod: 30m

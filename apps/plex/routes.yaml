@@ -1,0 +1,23 @@
+# Plex снаружи через Gateway public: https://plex.example.com (слушатель https-plex в kube/gateway/gateway.yaml, TLS терминирует Gateway).
+# Локальные клиенты ходят прямо на ноду через hostPort 24400 (http://192.0.2.10:24400); через Gateway — внешние и клиенты plex.example.com.
+# Service только IPv6: бэкенд — обычный под (pod-IP достижим с любой ноды, в т.ч. n3 в Hetzner). Раньше под был на hostNetwork и Envoy на nas зависал на телах >1,4 КБ (cilium/cilium#49739).
+# Между нодами трафик Cilium шифрует WireGuard (encrypt-node: true).
+# Таймаут запроса выключен (0s): видеопотоки и долгие запросы (как у GitLab).
+apiVersion: v1
+kind: Service
+metadata: {name: plex, namespace: plex}
+spec:
+  selector: {app: plex}
+  ipFamilyPolicy: SingleStack
+  ipFamilies: [IPv6]
+  ports: [{name: http, port: 32400, targetPort: 32400}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: plex, namespace: plex}
+spec:
+  parentRefs: [{name: public, namespace: gateway, sectionName: https-plex}]
+  hostnames: [plex.example.com]
+  rules:
+  - timeouts: {request: 0s}
+    backendRefs: [{name: plex, port: 32400}]

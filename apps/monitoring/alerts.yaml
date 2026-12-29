@@ -1,0 +1,644 @@
+# Сгенерировано apps/monitoring/dashboards.py — НЕ ПРАВИТЬ РУКАМИ (правьте генератор и запустите: python3 -I apps/monitoring/dashboards.py).
+# Применяет apps/monitoring/dashboards.sh. Папка Grafana: f-observability.
+# Правила: цели сбора, внешние пробы (HTTPS, TCP, срок TLS), место и здоровье VictoriaMetrics/vmagent. Если выключена нода nas, VictoriaMetrics и Grafana молчат.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaAlertRuleGroup
+metadata:
+  name: obs-alerts
+  namespace: monitoring
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  folderUID: f-observability
+  interval: 1m
+  name: obs-alerts
+  rules:
+  - uid: obs-vm-down
+    title: VictoriaMetrics недоступна
+    condition: C
+    for: 3m
+    noDataState: OK
+    execErrState: Alerting
+    labels:
+      severity: critical
+    annotations:
+      summary: 'VictoriaMetrics не отвечает: метрики не пишутся, алерты слепы'
+      description: 'Хранилище метрик на nas не отдаёт свои метрики, либо Grafana не может выполнить запрос. Пока оно лежит, остальные алерты не работают. Что делать: `kubectl -n monitoring get pods -l app.kubernetes.io/name=vmsingle`, `kubectl -n monitoring logs deploy/vmsingle-vm`, проверить ноду nas (`kubectl get nodes`) и место на томе.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: &id001
+          type: prometheus
+          uid: victoriametrics
+        expr: (absent(up{job="vmsingle-vm"}) or up{job="vmsingle-vm"} == 0) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: obs-target-down
+    title: Цель сбора не отвечает
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: Цель {{ $labels.job }} ({{ $labels.instance }}) не отдаёт метрики уже 10+ минут
+      description: 'VictoriaMetrics не может скрейпить цель: под перезапускается, сервис остановлен, порт закрыт сетевой политикой или нода недоступна. Плановые перезагрузки nas/n3 короче 10 минут не доходят до алерта. Что делать: дашборд «Цели сбора (targets)» (таблица внизу), `kubectl get pods -A | grep -v Running`, `kubectl -n monitoring logs deploy/vmagent-agent -c vmagent | grep -i ''cannot scrape''`.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (up{job!~".*-reloader-http"} == 0) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: obs-https-key-down
+    title: Ключевой сайт недоступен
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: '{{ $labels.instance }} недоступен снаружи 5+ минут'
+      description: 'Внешняя проба с n3 не получает допустимый ответ от ключевого сайта (git, реестр, почта, mailadmin, home): от них зависят код, письма и вход во все панели. Что делать: дашборд «Доступность сервисов» (лента аптайма), `curl -sIv <адрес>` с любой машины; затем Gateway (`kubectl -n kube-system get pods -l k8s-app=cilium-envoy`), под сервиса и нода, на которой он живёт.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (probe_success{job="probe-https",instance=~"https://(git|registry|m|mailadmin|home)[.]homelab[.]tv/.*"} == 0) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: obs-https-down
+    title: Сайт недоступен
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: '{{ $labels.instance }} недоступен снаружи 5+ минут'
+      description: 'Внешняя проба с n3 не получает допустимый ответ (200/30x/401/403). Это панели и вспомогательные сервисы (Plex, файлы, Syncthing, ВМки, Longhorn, Hubble, Grafana). Что делать: открыть адрес, `kubectl get pods -A | grep -v Running`, проверить Gateway/HTTPRoute и сертификат (`kubectl get certificate -A`).'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (probe_success{job="probe-https",instance!~"https://(git|registry|m|mailadmin|home)[.]homelab[.]tv/.*"} == 0) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: obs-tls-expiry-warn
+    title: Сертификат скоро истечёт
+    condition: C
+    for: 30m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: TLS-сертификат {{ $labels.instance }} истекает меньше чем через 14 дней
+      description: 'cert-manager обязан был продлить его за 30 дней до конца, значит продление застряло (DNS-01/HTTP-01, лимиты Let''s Encrypt, ошибка солвера). Что делать: `kubectl get certificate -A`, `kubectl describe certificate <имя> -n <ns>`, `kubectl get challenges,orders -A`; DNS (DNS-провайдере) правит владелец.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: ((((probe_ssl_earliest_cert_expiry{job="probe-https"} > 0) - time()) / 86400 < 14) and (((probe_ssl_earliest_cert_expiry{job="probe-https"} > 0) - time()) / 86400 >= 5)) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: obs-tls-expiry-crit
+    title: Сертификат истекает
+    condition: C
+    for: 30m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: TLS-сертификат {{ $labels.instance }} истекает меньше чем через 5 дней
+      description: 'Через несколько дней браузеры и почтовые клиенты перестанут доверять адресу. Что делать: срочно `kubectl describe certificate <имя> -n <ns>` и `kubectl get challenges,orders -A`; при необходимости перевыпустить сертификат вручную.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (((probe_ssl_earliest_cert_expiry{job="probe-https"} > 0) - time()) / 86400 < 5) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: obs-tcp-down
+    title: TCP-порт недоступен
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: TCP-порт {{ $labels.instance }} недоступен снаружи 5+ минут
+      description: 'Не открывается порт SFTP (2222), Plex (24400) или Syncthing (22000). Порты почты 143/465/587 и git ssh :22 ведут агенты почты и GitLab. Что делать: проверить hostPort и под на nas (`kubectl -n files|plex|syncthing get pods`), правила haproxy на n3 для SFTP, NAT/проброс портов на домашнем роутере.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (probe_success{job=~"probe-tcp|probe-imap",instance!~"mail[.]homelab[.]tv:(143|465|587)|git[.]homelab[.]tv:22"} == 0) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: obs-vm-disk-30d
+    title: 'VictoriaMetrics: том заполнится за месяц'
+    condition: C
+    for: 1h
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: Том VictoriaMetrics (40 ГиБ) заполнится меньше чем через 30 суток при текущем росте
+      description: 'Прогноз по тренду за 3 суток. Том nas-local не расширяется: рост означает пересоздание тома. Что делать: дашборд «Мониторинг» (размер по типам, churn); уменьшить срок хранения (VM_RETENTION_MONTHS) или отсеять тяжёлые метрики, либо заранее пересоздать том большего размера (`vm.yaml.tmpl`, VM_STORAGE_SIZE).'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (((42949672960 - sum(vm_data_size_bytes{job="vmsingle-vm"})) / (deriv(sum(vm_data_size_bytes{job="vmsingle-vm"})[3d:1h]) > 0)) < 2592000 and ((42949672960 - sum(vm_data_size_bytes{job="vmsingle-vm"})) / (deriv(sum(vm_data_size_bytes{job="vmsingle-vm"})[3d:1h]) > 0)) >= 604800) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: obs-vm-disk-7d
+    title: 'VictoriaMetrics: том заполнится за неделю'
+    condition: C
+    for: 30m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: Том VictoriaMetrics (40 ГиБ) заполнится меньше чем через 7 суток
+      description: 'Когда место кончится, хранилище перестанет принимать данные. Что делать: срочно сократить срок хранения или пересоздать том большего размера; сверить `vm_data_size_bytes` и причину роста (churn) на дашборде «Мониторинг».'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (((42949672960 - sum(vm_data_size_bytes{job="vmsingle-vm"})) / (deriv(sum(vm_data_size_bytes{job="vmsingle-vm"})[3d:1h]) > 0)) < 604800) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: obs-vmagent-queue
+    title: vmagent копит очередь или теряет данные
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'Сборщик {{ $labels.job }}: очередь отправки в VictoriaMetrics копится или пакеты отбрасываются'
+      description: 'vmagent не успевает отдавать данные в хранилище (оно недоступно, перегружено или медленно пишет на диск). Что делать: дашборд «Мониторинг» (ряд «Сбор»), `kubectl -n monitoring logs deploy/vmagent-agent -c vmagent | tail`, состояние vmsingle и диска nas.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: ((vmagent_remotewrite_pending_data_bytes{job=~"vmagent-agent|vmagent-cp"} > 67108864) or (sum by (job) (increase(vmagent_remotewrite_packets_dropped_total{job=~"vmagent-agent|vmagent-cp"}[10m])) > 0)) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: obs-vm-churn
+    title: 'VictoriaMetrics: высокий churn'
+    condition: C
+    for: 2h
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'Churn VictoriaMetrics: два часа подряд за час создаётся больше 10% от числа активных серий'
+      description: 'Одиночный всплеск после деплоя или перезапуска большого пода (десятки тысяч серий за раз) не считается: нужен устойчивый рост. Постоянно появляются новые временные ряды (метки с uid, имена подов-однодневок, цели с меняющимися адресами). Растут индекс, память и размер тома. Что делать: дашборд «Цели сбора» (панель «Новые серии за скрейп»), найти job-источник и отфильтровать метки (metricRelabelConfigs).'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (sum(increase(vm_new_timeseries_created_total{job="vmsingle-vm"}[1h])) > 0.1 * sum(vm_cache_entries{job="vmsingle-vm",type="storage/hour_metric_ids"})) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: obs-stack-restarts
+    title: Компонент мониторинга перезапускался
+    condition: C
+    for: 1m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: Контейнер {{ $labels.exported_container }} ({{ $labels.exported_pod }}) перезапускался за последние 30 минут
+      description: 'VictoriaMetrics, vmagent или Grafana упали (OOM или ошибка) и поднялись снова. Операторы vm/grafana сюда не входят: они перезапускаются из-за потери аренды лидера регулярно, это видно на дашборде «Мониторинг». Что делать: `kubectl -n <ns> describe pod <под>`, `kubectl -n <ns> logs <под> --previous`; при OOM поднять лимит памяти.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (increase(kube_pod_container_status_restarts_total{exported_namespace=~"monitoring|monitoring-agents",exported_container=~"vmsingle|vmagent|grafana"}[30m]) > 0) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  resyncPeriod: 30m

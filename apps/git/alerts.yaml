@@ -1,0 +1,696 @@
+# Сгенерировано apps/git/dashboards.py — НЕ ПРАВИТЬ РУКАМИ (правьте генератор и запустите: python3 -I apps/git/dashboards.py).
+# Применяет apps/monitoring/dashboards.sh. Папка Grafana: f-git.
+# Правила алертов GitLab. HTTPS-пробы, сроки TLS и общее заполнение PVC ведёт агент мониторинга.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaAlertRuleGroup
+metadata:
+  name: git-alerts
+  namespace: gitlab
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  folderUID: f-git
+  interval: 1m
+  name: git-alerts
+  rules:
+  - uid: git-ssh-down
+    title: 'GitLab: SSH :22 недоступен'
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: git.example.com:22 (git по SSH) не отвечает (проба с n3)
+      description: 'TCP-проба порта 22 git.example.com не проходит 5 минут: git clone/push по SSH не работают. Веб при этом может быть жив. Что делать: `kubectl -n gitlab get pod`, haproxy/hostPort на n3, проверить с внешнего хоста `nc -vz git.example.com 22`. Если веб тоже лежит — смотреть ноду n3 (плановая перезагрузка?).'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: &id001
+          type: prometheus
+          uid: victoriametrics
+        expr: (probe_success{job="probe-tcp",instance="git.example.com:22"} == 0) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: git-pod-notready
+    title: 'GitLab: под не Ready'
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: Под {{ $labels.exported_pod }} (ns gitlab) не Ready более 10 минут
+      description: 'Под GitLab или его PostgreSQL (gitlab-db) не готов: GitLab недоступен. Запуск после рестарта занимает несколько минут, дольше 10 — это сбой. Что делать: `kubectl -n gitlab describe pod {{ $labels.exported_pod }}`, `kubectl -n gitlab logs {{ $labels.exported_pod }} --tail=100`; проверить ноду n3 и том Longhorn.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (kube_pod_status_ready{exported_namespace="gitlab",condition="true"} == 0) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: git-container-restarts
+    title: 'GitLab: контейнеры перезапускаются'
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: Контейнер {{ $labels.exported_container }} в поде {{ $labels.exported_pod }} (ns gitlab) перезапускался 2+ раза за 30 минут
+      description: 'Контейнер падает повторно (OOM, ошибка конфигурации, проблемы с томом). Что делать: `kubectl -n gitlab describe pod {{ $labels.exported_pod }}` (Last State/Reason), `kubectl -n gitlab logs {{ $labels.exported_pod }} --previous`; сравнить с графиком памяти на дашборде «GitLab: доступность и ресурсы».'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (increase(kube_pod_container_status_restarts_total{exported_namespace="gitlab"}[30m]) >= 2) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: git-metrics-down
+    title: 'GitLab: метрики компонента не собираются'
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: Компонент GitLab {{ $labels.component }} не отдаёт метрики более 10 минут
+      description: 'Цель сбора (puma, sidekiq, gitaly, workhorse, redis, registry) недоступна: процесс внутри пода упал или завис (GitLab может быть частично нерабочим). Что делать: `kubectl -n gitlab logs deploy/gitlab --tail=100`, `kubectl -n gitlab exec deploy/gitlab -- gitlab-ctl status`, сравнить с пробами на дашборде «GitLab: обзор».'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (up{namespace="gitlab",component=~"puma|sidekiq|gitaly|workhorse|redis|registry"} == 0) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: git-redis-down
+    title: 'GitLab: Redis не отвечает'
+    condition: C
+    for: 3m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: Redis GitLab не отвечает экспортёру
+      description: 'Redis внутри пода GitLab недоступен: сессии, кэш и очереди Sidekiq не работают, GitLab отдаёт ошибки. Что делать: `kubectl -n gitlab exec deploy/gitlab -- gitlab-ctl status redis`, логи пода, память пода (OOM).'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (redis_up{namespace="gitlab"} == 0) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: git-redis-memory
+    title: 'GitLab: Redis разросся в памяти'
+    condition: C
+    for: 15m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: Redis GitLab занимает более 1 ГиБ памяти
+      description: 'Обычно Redis занимает около 20 МиБ; лимит maxmemory не задан, а память у пода и ноды n3 тесная, поэтому рост до гигабайта — утечка ключей или забитые очереди Sidekiq. Что делать: дашборд «GitLab: Gitaly, Workhorse, Redis, Registry» (ключи, клиенты), `kubectl -n gitlab exec deploy/gitlab -- gitlab-redis-cli info memory`.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (redis_memory_used_bytes{namespace="gitlab"} > 1073741824) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: git-sidekiq-latency
+    title: 'GitLab: большая задержка задач Sidekiq'
+    condition: C
+    for: 15m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: Задачи Sidekiq ждут старта в среднем более 30 секунд
+      description: 'В норме задача стартует за доли секунды (потоков у Sidekiq всего 5). Задержка в десятки секунд — Sidekiq не успевает (тяжёлые задачи импорта/CI) или медленная БД. Что делать: дашборд «GitLab: Rails и Sidekiq» (занятость, время выполнения), админка GitLab -> Monitoring -> Background jobs.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (sum(rate(sidekiq_jobs_queue_duration_seconds_sum[15m])) / sum(rate(sidekiq_jobs_queue_duration_seconds_count[15m])) > 30) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: git-sidekiq-backlog
+    title: 'GitLab: очередь Sidekiq растёт'
+    condition: C
+    for: 20m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'Очередь Sidekiq растёт: за час поставлено на 150+ задач больше, чем выполнено'
+      description: 'Прямой метрики длины очереди нет (gitlab-exporter выключен), поэтому смотрим разницу «поставлено - выполнено» за час: в норме около нуля. Если Sidekiq вообще остановился, задержка не считается, а эта разница растёт. Что делать: проверить `up` Sidekiq, логи пода, занятость потоков на дашборде «GitLab: Rails и Sidekiq».'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (sum(increase(sidekiq_enqueued_jobs_total[1h])) - sum(increase(sidekiq_jobs_completion_seconds_count[1h])) > 150) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: git-sidekiq-failures
+    title: 'GitLab: много ошибок в задачах Sidekiq'
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: Более 20 задач Sidekiq завершились ошибкой за 30 минут
+      description: 'В норме ошибок нет (после запуска 0). Всплеск — сломанная интеграция, недоступны БД/Gitaly/Redis или баг в задаче. Что делать: админка GitLab -> Monitoring -> Background jobs -> Retries, логи Sidekiq в поде GitLab.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (sum(increase(sidekiq_jobs_completion_seconds_count{job_status="fail"}[30m])) > 20) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: git-workhorse-5xx
+    title: 'GitLab: ответы 5xx на входе'
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: Более 10% ответов GitLab (Workhorse) за 10 минут — 5xx
+      description: 'Workhorse отвечает ошибками (чаще 502: Rails/Puma не отвечает). Единичные 502 при перезапуске пода — норма, поэтому условие держится 10 минут. Что делать: состояние пода gitlab, память (Puma watchdog), логи Puma и Workhorse, дашборд «GitLab: Rails и Sidekiq».'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: ((sum(increase(gitlab_workhorse_http_requests_total{code=~"5.."}[10m])) / sum(increase(gitlab_workhorse_http_requests_total[10m]))) > 0.1 and sum(increase(gitlab_workhorse_http_requests_total[10m])) >= 10) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: git-puma-5xx
+    title: 'GitLab: Rails отдаёт 5xx'
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: Rails (Puma) вернул 5 и более ответов 5xx за 15 минут
+      description: 'Ошибки приложения Rails (500/503). Что делать: посмотреть production.log в поде GitLab (gitlab-rails), проверить БД gitlab-db и Redis, свежие изменения конфигурации.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (sum(increase(http_requests_total{component="puma",status="5xx"}[15m])) >= 5) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: git-gitaly-errors
+    title: 'GitLab: ошибки Gitaly'
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: Gitaly вернул 5+ серьёзных ошибок RPC за 15 минут
+      description: 'Ошибки Internal/Unavailable/DataLoss/DeadlineExceeded/Unknown в хранилище репозиториев: возможны сбои clone/push или повреждение. Что делать: логи Gitaly в поде GitLab, свободное место тома gitlab-data, дашборд «GitLab: Gitaly, Workhorse, Redis, Registry».'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (sum(increase(grpc_server_handled_total{component="gitaly",grpc_code=~"Internal|Unavailable|DataLoss|DeadlineExceeded|Unknown|ResourceExhausted"}[15m])) >= 5) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: git-registry-5xx
+    title: 'GitLab: Container Registry отвечает 5xx'
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: Container Registry вернул 3+ ответов 5xx за 15 минут
+      description: 'Registry (registry.example.com) отдаёт серверные ошибки: docker push/pull могут падать. Что делать: логи registry в поде GitLab, доступность БД registry/хранилища, место на томе gitlab-data.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (sum(increase(registry_http_requests_total{code=~"5.."}[15m])) >= 3) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  resyncPeriod: 30m

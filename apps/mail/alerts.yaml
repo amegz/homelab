@@ -1,0 +1,384 @@
+# Сгенерировано apps/mail/dashboards.py — НЕ ПРАВИТЬ РУКАМИ (правьте генератор и запустите: python3 -I apps/mail/dashboards.py).
+# Применяет apps/monitoring/dashboards.sh. Папка Grafana: f-mail.
+# Правила алертов почты (Stalwart, порты 143/465/587). HTTPS-пробы и сроки TLS ведёт агент мониторинга.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaAlertRuleGroup
+metadata:
+  name: mail-alerts
+  namespace: mail
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  folderUID: f-mail
+  interval: 1m
+  name: mail-alerts
+  rules:
+  - uid: mail-stalwart-down
+    title: Stalwart недоступен
+    condition: C
+    for: 3m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: Stalwart (почта) не отдаёт метрики или пропал
+      description: 'Метрики Stalwart не собираются 3 минуты: под упал, перезапускается или перегружена нода m. Почта, вероятно, не работает. Что делать: `kubectl -n mail get pod,events`, `kubectl -n mail logs deploy/stalwart --tail=100`, состояние ноды m и stalwart-db.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: &id001
+          type: prometheus
+          uid: victoriametrics
+        expr: ((up{job="mail/stalwart"} == 0) or absent(up{job="mail/stalwart"})) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: mail-ports-down
+    title: Почтовый порт недоступен снаружи
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: Порт {{ $labels.instance }} почты не отвечает (проба с n3)
+      description: 'Blackbox с n3 не может подключиться к порту почтового сервера 5 минут: 143 (IMAP), 465 (SMTPS) или 587 (submission). Что делать: проверить под Stalwart, сервис stalwart-lb, hostPort/Cilium на ноде m, затем с внешнего хоста `nc -vz m.example.com 587`. Если упала только проба — смотреть сам blackbox на n3.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (probe_success{job=~"probe-tcp|probe-imap",instance=~"mail[.]homelab[.]tv:(143|465|587)"} == 0) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: mail-queue-growing
+    title: Очередь почты растёт
+    condition: C
+    for: 15m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'Очередь отправки Stalwart растёт: за 2 часа в очередь поставлено на 15+ больше, чем завершено'
+      description: 'Письма попадают в очередь быстрее, чем уходят (нормальная разница за 2 часа — в пределах ±5). Возможные причины: нет исходящей связности, блокировка со стороны получателей, проблемы DNS. Что делать: в панели mailadmin открыть очередь, посмотреть причины отказов; `kubectl -n mail logs deploy/stalwart | grep -i delivery`.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (sum(increase(stalwart_queue_message_queued_total{job="mail/stalwart"}[2h]) + increase(stalwart_queue_report_queued_total{job="mail/stalwart"}[2h]) - increase(stalwart_delivery_completed_total{job="mail/stalwart"}[2h])) > 15) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: mail-delivery-retries
+    title: Письма застревают в очереди
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'Письма застревают: за последний час 8+ повторов доставки'
+      description: 'За час 8 и больше возвратов в очередь на повтор (фон — до 4): письма не доходят с первой попытки и висят. Что делать: mailadmin -> очередь, посмотреть адресатов и ошибки (greylisting, TLS, недоступен MX); проверить исходящий порт 25 и PTR/SPF.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (sum(increase(stalwart_queue_rescheduled_total{job="mail/stalwart"}[1h])) >= 8) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: mail-delivery-errors
+    title: Высокая доля ошибок доставки
+    condition: C
+    for: 15m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: Более 60% попыток исходящей доставки за 2 часа закончились повтором или отказом
+      description: 'Большая часть попыток отправки неуспешна (при достаточном объёме — не менее 8 попыток). Чаще всего — репутация/блокировка адреса сервера (DNSBL), сломанный DNS или TLS у получателей. Что делать: дашборд «Почта (Stalwart)», ряд «Исходящая доставка», mailadmin -> очередь, проверить IP сервера в DNSBL.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: ((sum(increase(stalwart_queue_rescheduled_total{job="mail/stalwart"}[2h]) + increase(stalwart_delivery_dsn_perm_fail_total{job="mail/stalwart"}[2h])) / sum(increase(stalwart_delivery_attempt_start_total{job="mail/stalwart"}[2h]))) > 0.6 and sum(increase(stalwart_delivery_attempt_start_total{job="mail/stalwart"}[2h])) >= 8) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: mail-auth-spike
+    title: Всплеск неудачных входов
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'Подбор паролей: более 250 неудачных входов за 15 минут'
+      description: 'Неудачных аутентификаций заметно больше фона (обычно до 50 за 15 минут, максимум за неделю — 74). Скорее всего, брутфорс по почтовым аккаунтам. Stalwart банит адреса сам. Что делать: убедиться, что бан работает (дашборд «Почта: безопасность»), при целевой атаке на конкретный ящик — сменить пароль и включить 2FA.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (sum(increase(stalwart_auth_failed_total{job="mail/stalwart"}[15m])) > 250) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: mail-container-restarts
+    title: Контейнеры почты перезапускаются
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: Контейнер {{ $labels.exported_container }} в поде {{ $labels.exported_pod }} (ns mail) перезапускался 2+ раза за 30 минут
+      description: 'Контейнер падает (OOM или ошибка). Что делать: `kubectl -n mail describe pod {{ $labels.exported_pod }}`, `kubectl -n mail logs {{ $labels.exported_pod }} --previous`; проверить нагрузку на ноду m.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (increase(kube_pod_container_status_restarts_total{exported_namespace="mail"}[30m]) >= 2) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  resyncPeriod: 30m

@@ -1,0 +1,7 @@
+# Пример: настоящие значения в репозиторий не включены, подставьте свои.
+apiVersion: v1
+kind: Secret
+metadata: {name: telegram-bot, namespace: monitoring}
+type: Opaque
+stringData:
+  token: "<TELEGRAM_BOT_TOKEN>"

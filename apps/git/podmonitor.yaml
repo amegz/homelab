@@ -1,0 +1,37 @@
+# Метрики GitLab -> VictoriaMetrics (apps/monitoring). Экспортёры включены в GITLAB_OMNIBUS_CONFIG (gitlab.yaml.tmpl), порты именованы там же.
+# Встроенный Prometheus Omnibus выключен намеренно (мало памяти на n3); метрики отдаются без авторизации, но только внутри сети кластера.
+#
+# Go-экспортёры (Gitaly, Workhorse, Redis, Registry) принимают соединения и по IPv6 — их собирает PodMonitor (адрес пода = IPv6).
+# Ruby-экспортёры (Puma 8083, Sidekiq 8082) слушают ТОЛЬКО IPv4 ('0.0.0.0'; '::' в Omnibus ломает gitlab.yml), поэтому их собираем через
+# одностековый IPv4-Service: адреса endpoints — IPv4 пода.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata: {name: gitlab, namespace: gitlab}
+spec:
+  selector: {matchLabels: {app: gitlab}}
+  podMetricsEndpoints:
+  - {port: m-gitaly, path: /metrics, interval: 30s, relabelings: [{targetLabel: component, replacement: gitaly}]}
+  - {port: m-workhorse, path: /metrics, interval: 30s, relabelings: [{targetLabel: component, replacement: workhorse}]}
+  - {port: m-redis, path: /metrics, interval: 30s, relabelings: [{targetLabel: component, replacement: redis}]}
+  - {port: m-registry, path: /metrics, interval: 30s, relabelings: [{targetLabel: component, replacement: registry}]}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: gitlab-metrics-v4, namespace: gitlab, labels: {app: gitlab-metrics-v4}}
+spec:
+  clusterIP: None
+  ipFamilyPolicy: SingleStack
+  ipFamilies: [IPv4]
+  selector: {app: gitlab}
+  ports:
+  - {name: m-puma, port: 8083, targetPort: m-puma}
+  - {name: m-sidekiq, port: 8082, targetPort: m-sidekiq}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata: {name: gitlab-ruby, namespace: gitlab}
+spec:
+  selector: {matchLabels: {app: gitlab-metrics-v4}}
+  endpoints:
+  - {port: m-puma, path: /metrics, interval: 30s, scrapeTimeout: 25s, relabelings: [{targetLabel: component, replacement: puma}]}
+  - {port: m-sidekiq, path: /metrics, interval: 30s, scrapeTimeout: 25s, relabelings: [{targetLabel: component, replacement: sidekiq}]}

@@ -1,0 +1,13 @@
+# helm upgrade --install vm-operator victoria-metrics-operator --namespace monitoring --repo https://victoriametrics.github.io/helm-charts/ --version $VM_OPERATOR_VERSION -f values.yaml
+# Оператор VictoriaMetrics: CR VMSingle/VMAgent/VMNodeScrape/... (apps/monitoring). Весь мониторинг живёт на ноде nas (role=home).
+nodeSelector: {role: home}
+tolerations: [{key: home, operator: Exists}]
+resources:
+  requests: {cpu: 20m, memory: 64Mi}
+  limits: {memory: 256Mi}
+operator:
+  disable_prometheus_converter: false    # ServiceMonitor/PodMonitor/PrometheusRule приложений -> VMServiceScrape/VMPodScrape/VMRule (нужны CRD из operators/prometheus-crds)
+  enable_converter_ownership: true       # удалили ServiceMonitor — исчез и конвертированный объект
+serviceMonitor:
+  enabled: true                          # метрики самого оператора
+  vm: false                              # ServiceMonitor (CRD уже стоят), а не VMServiceScrape: CRD VM приходят в том же релизе, и helm на первой установке не нашёл бы их; оператор сконвертирует сам

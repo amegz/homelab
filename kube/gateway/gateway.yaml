@@ -1,0 +1,257 @@
+# Общий вход HTTP(S): Cilium Gateway, Envoy на hostNetwork (80/443 прямо на ноде).
+# sharing-key: public — Gateway делит IP ноды с почтовыми LoadBalancer-сервисами (см. cilium/lb-pool.yaml.tmpl).
+apiVersion: v1
+kind: Namespace
+metadata: {name: gateway}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata: {name: public, namespace: gateway}
+spec:
+  gatewayClassName: cilium
+  infrastructure:
+    annotations:
+      lbipam.cilium.io/sharing-key: public
+  listeners:
+  - name: http
+    port: 80
+    protocol: HTTP
+    allowedRoutes: {namespaces: {from: All}}     # сюда же cert-manager кладёт HTTPRoute для HTTP-01
+  - name: https-m
+    port: 443
+    protocol: HTTPS
+    hostname: m.example.com
+    tls:
+      mode: Terminate
+      certificateRefs: [{name: m-example-com-tls}]
+    allowedRoutes: {namespaces: {from: All}}
+  - name: https-mail
+    port: 443
+    protocol: HTTPS
+    hostname: mail.example.com          # HTTP-сервис Stalwart: JMAP, OAuth, админка (webmail Bulwark живёт на m.example.com)
+    tls:
+      mode: Terminate
+      certificateRefs: [{name: mail-example-com-tls}]
+    allowedRoutes: {namespaces: {from: All}}
+  - name: https-git
+    port: 443
+    protocol: HTTPS
+    hostname: git.example.com           # GitLab (нода role=git). Секрет git-example-com-tls: до переключения DNS кладётся вручную, затем Certificate apps/git/certificate-git.yaml
+    tls:
+      mode: Terminate
+      certificateRefs: [{name: git-example-com-tls}]
+    allowedRoutes: {namespaces: {from: All}}
+  - name: https-registry
+    port: 443
+    protocol: HTTPS
+    hostname: registry.example.com      # container registry GitLab
+    tls:
+      mode: Terminate
+      certificateRefs: [{name: registry-example-com-tls}]
+    allowedRoutes: {namespaces: {from: All}}
+  - name: https-plex
+    port: 443
+    protocol: HTTPS
+    hostname: plex.example.com          # Plex на ноде nas (apps/plex/routes.yaml); TLS терминирует Gateway. AAAA -> nas (напрямую), A -> n3 (через Hetzner, дальше туннелем до nas)
+    tls:
+      mode: Terminate
+      certificateRefs: [{name: plex-example-com-tls}]
+    allowedRoutes: {namespaces: {from: All}}
+  - name: https-vms
+    port: 443
+    protocol: HTTPS
+    hostname: vms.example.com           # веб-панель ВМок (apps/kubevirt-manager): Gateway -> oauth2-proxy (вход через GitLab) -> KubeVirt Manager. DNS: CNAME vms -> home.example.com
+    tls:
+      mode: Terminate
+      certificateRefs: [{name: vms-example-com-tls}]
+    allowedRoutes: {namespaces: {from: All}}
+  - name: https-home
+    port: 443
+    protocol: HTTPS
+    hostname: home.example.com          # страница-оглавление домашних сервисов (apps/home): Gateway -> oauth2-proxy (вход через GitLab) -> nginx. Общий вход для сервисов на nas: A -> n3, AAAA -> nas
+    tls:
+      mode: Terminate
+      certificateRefs: [{name: home-example-com-tls}]
+    allowedRoutes: {namespaces: {from: All}}
+  - name: https-files
+    port: 443
+    protocol: HTTPS
+    hostname: files.example.com         # веб-клиент SFTPGo на nas (apps/files/routes.yaml.tmpl): вход OIDC через GitLab. DNS: CNAME на home.example.com (A -> n3, AAAA -> nas). SFTP (2222) идёт мимо Gateway: apps/files/README.md
+    tls:
+      mode: Terminate
+      certificateRefs: [{name: files-example-com-tls}]
+    allowedRoutes: {namespaces: {from: All}}
+  - name: https-sync
+    port: 443
+    protocol: HTTPS
+    hostname: sync.example.com          # GUI Syncthing на nas (apps/syncthing/routes.yaml.tmpl): Gateway -> oauth2-proxy (вход GitLab) -> Syncthing. DNS: CNAME на home.example.com. Сама синхронизация (22000) идёт мимо Gateway
+    tls:
+      mode: Terminate
+      certificateRefs: [{name: syncthing-example-com-tls}]
+    allowedRoutes: {namespaces: {from: All}}
+  - name: https-mailadmin
+    port: 443
+    protocol: HTTPS
+    hostname: mailadmin.example.com     # админка почты (apps/mail/admin-sso.yaml.tmpl): Gateway -> oauth2-proxy (вход GitLab) -> Stalwart. DNS: CNAME на m.example.com
+    tls:
+      mode: Terminate
+      certificateRefs: [{name: mailadmin-example-com-tls}]
+    allowedRoutes: {namespaces: {from: All}}
+  - name: https-longhorn
+    port: 443
+    protocol: HTTPS
+    hostname: longhorn.example.com      # Longhorn UI (kube/panels): Gateway -> oauth2-proxy-longhorn (вход GitLab) -> longhorn-frontend. DNS: CNAME на m.example.com
+    tls:
+      mode: Terminate
+      certificateRefs: [{name: longhorn-example-com-tls}]
+    allowedRoutes: {namespaces: {from: All}}
+  - name: https-hubble
+    port: 443
+    protocol: HTTPS
+    hostname: hubble.example.com        # Hubble UI (kube/panels): Gateway -> oauth2-proxy-hubble (вход GitLab) -> hubble-ui. DNS: CNAME на m.example.com
+    tls:
+      mode: Terminate
+      certificateRefs: [{name: hubble-example-com-tls}]
+    allowedRoutes: {namespaces: {from: All}}
+  - name: https-grafana
+    port: 443
+    protocol: HTTPS
+    hostname: grafana.example.com       # Grafana на nas (apps/monitoring/routes.yaml.tmpl): Gateway -> Grafana (вход OIDC GitLab, группа homelab). DNS: CNAME на home.example.com (A -> n3, AAAA -> nas)
+    tls:
+      mode: Terminate
+      certificateRefs: [{name: grafana-example-com-tls}]
+    allowedRoutes: {namespaces: {from: All}}
+  - name: https-photo
+    port: 443
+    protocol: HTTPS
+    hostname: photo.example.com         # Immich на nas (apps/immich/routes.yaml.tmpl): Gateway -> Immich (вход OIDC GitLab, настраивается в самом Immich). DNS: CNAME на home.example.com (A -> n3, AAAA -> nas)
+    tls:
+      mode: Terminate
+      certificateRefs: [{name: photo-example-com-tls}]
+    allowedRoutes: {namespaces: {from: All}}
+---
+# Сертификат для m.example.com (webmail и админка Stalwart живут на этом имени, разные пути).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: {name: m-example-com, namespace: gateway}
+spec:
+  secretName: m-example-com-tls
+  dnsNames: [m.example.com]
+  issuerRef: {kind: ClusterIssuer, name: letsencrypt-prod}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: {name: mail-example-com, namespace: gateway}
+spec:
+  secretName: mail-example-com-tls
+  dnsNames: [mail.example.com]
+  issuerRef: {kind: ClusterIssuer, name: letsencrypt-prod}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: {name: registry-example-com, namespace: gateway}
+spec:
+  secretName: registry-example-com-tls
+  dnsNames: [registry.example.com]
+  issuerRef: {kind: ClusterIssuer, name: letsencrypt-prod}
+---
+# Сертификат для plex.example.com. Применять ДО листенера https-plex (нет секрета — листенер не поднимется): сначала только Certificate, дождаться Ready, затем весь файл.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: {name: plex-example-com, namespace: gateway}
+spec:
+  secretName: plex-example-com-tls
+  dnsNames: [plex.example.com]
+  issuerRef: {kind: ClusterIssuer, name: letsencrypt-prod}
+---
+# Сертификат для vms.example.com. Применять ДО листенера https-vms (нет секрета — листенер не поднимется): сначала только Certificate, дождаться Ready, затем весь файл.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: {name: vms-example-com, namespace: gateway}
+spec:
+  secretName: vms-example-com-tls
+  dnsNames: [vms.example.com]
+  issuerRef: {kind: ClusterIssuer, name: letsencrypt-prod}
+---
+# Сертификат для home.example.com. Применять ДО листенера https-home (нет секрета — листенер не поднимется); apps/home/install.sh делает это сам.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: {name: home-example-com, namespace: gateway}
+spec:
+  secretName: home-example-com-tls
+  dnsNames: [home.example.com]
+  issuerRef: {kind: ClusterIssuer, name: letsencrypt-prod}
+---
+# Сертификат для files.example.com. Применять ДО листенера https-files (нет секрета — листенер не поднимется); apps/files/install.sh делает это сам (нужен DNS имени).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: {name: files-example-com, namespace: gateway}
+spec:
+  secretName: files-example-com-tls
+  dnsNames: [files.example.com]
+  issuerRef: {kind: ClusterIssuer, name: letsencrypt-prod}
+---
+# Сертификат для sync.example.com. Применять ДО листенера https-sync; apps/syncthing/install.sh делает это сам (нужен DNS имени).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: {name: syncthing-example-com, namespace: gateway}
+spec:
+  secretName: syncthing-example-com-tls
+  dnsNames: [sync.example.com]
+  issuerRef: {kind: ClusterIssuer, name: letsencrypt-prod}
+---
+# Сертификат для mailadmin.example.com. Применять ДО листенера https-mailadmin; apps/mail/admin-sso.sh делает это сам.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: {name: mailadmin-example-com, namespace: gateway}
+spec:
+  secretName: mailadmin-example-com-tls
+  dnsNames: [mailadmin.example.com]
+  issuerRef: {kind: ClusterIssuer, name: letsencrypt-prod}
+---
+# Сертификат для longhorn.example.com. Применять ДО листенера https-longhorn; kube/panels/install.sh делает это сам.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: {name: longhorn-example-com, namespace: gateway}
+spec:
+  secretName: longhorn-example-com-tls
+  dnsNames: [longhorn.example.com]
+  issuerRef: {kind: ClusterIssuer, name: letsencrypt-prod}
+---
+# Сертификат для hubble.example.com. Применять ДО листенера https-hubble; kube/panels/install.sh делает это сам.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: {name: hubble-example-com, namespace: gateway}
+spec:
+  secretName: hubble-example-com-tls
+  dnsNames: [hubble.example.com]
+  issuerRef: {kind: ClusterIssuer, name: letsencrypt-prod}
+---
+# Всё остальное на :80 -> https. Более длинный путь /.well-known/acme-challenge/... от cert-manager выигрывает.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: http-redirect, namespace: gateway}
+spec:
+  parentRefs: [{name: public, sectionName: http}]
+  rules:
+  - filters:
+    - type: RequestRedirect
+      requestRedirect: {scheme: https, statusCode: 301}
+---
+# Сертификат для grafana.example.com. Применять ДО листенера https-grafana; apps/monitoring/install.sh делает это сам (нужен DNS имени).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: {name: grafana-example-com, namespace: gateway}
+spec:
+  secretName: grafana-example-com-tls
+  dnsNames: [grafana.example.com]
+  issuerRef: {kind: ClusterIssuer, name: letsencrypt-prod}
+---
+# Сертификат для photo.example.com. Применять ДО листенера https-photo; apps/immich/install.sh делает это сам (нужен DNS имени).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: {name: photo-example-com, namespace: gateway}
+spec:
+  secretName: photo-example-com-tls
+  dnsNames: [photo.example.com]
+  issuerRef: {kind: ClusterIssuer, name: letsencrypt-prod}

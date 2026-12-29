@@ -1,0 +1,8 @@
+# helm upgrade --install grafana-operator grafana-operator --namespace monitoring --repo oci://ghcr.io/grafana/helm-charts ...  (см. install.sh)
+# Оператор Grafana: CR Grafana, GrafanaDatasource, GrafanaDashboard, GrafanaFolder, GrafanaContactPoint, GrafanaAlertRuleGroup, ... (apps/monitoring и namespace приложений).
+nodeSelector: {role: home}
+tolerations: [{key: home, operator: Exists}]
+resources:
+  requests: {cpu: 20m, memory: 64Mi}
+  limits: {memory: 256Mi}
+watchNamespaces: ""                    # все namespace: дашборды лежат рядом с приложениями; доступ из чужого namespace разрешает Grafana CR (allowCrossNamespaceImport)

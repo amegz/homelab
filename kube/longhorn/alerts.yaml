@@ -1,0 +1,488 @@
+# Алерты Longhorn, папка Grafana f-storage.
+# Сгенерировано kube/longhorn/dashboards.py — НЕ ПРАВИТЬ РУКАМИ, править генератор и запускать: python3 -I kube/longhorn/dashboards.py
+# Применяет apps/monitoring/dashboards.sh.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaAlertRuleGroup
+metadata:
+  name: longhorn-alerts
+  namespace: longhorn-system
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  folderUID: f-storage
+  interval: 1m
+  name: longhorn-alerts
+  rules:
+  - uid: longhorn-volume-degraded
+    title: 'Longhorn: том degraded'
+    condition: C
+    for: 30m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'Longhorn: том {{ $labels.pvc }} ({{ $labels.pvc_namespace }}) degraded уже 30 минут'
+      description: 'У тома потеряна реплика (при одной реплике на том — ребилд/пересоздание затянулось). Что делать: Longhorn UI (longhorn.example.com) -> Volume -> состояние реплик; `kubectl -n longhorn-system get replicas.longhorn.io`; проверить диск и место на узле {{ $labels.node }}.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: &id001
+          type: prometheus
+          uid: victoriametrics
+        expr: (longhorn_volume_robustness{state="degraded"} == 1) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: longhorn-volume-faulted
+    title: 'Longhorn: том faulted'
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: 'Longhorn: том {{ $labels.pvc }} ({{ $labels.pvc_namespace }}) faulted — данные недоступны'
+      description: 'Все реплики тома потеряны или недоступны, приложение остаётся без диска. Что делать срочно: Longhorn UI -> Volume -> Salvage (если реплика цела на диске), проверить узел {{ $labels.node }} и диск; для почты и GitLab это простой сервиса.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (longhorn_volume_robustness{state="faulted"} == 1) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: longhorn-node-not-ready
+    title: 'Longhorn: узел не готов'
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'Longhorn: узел {{ $labels.node }} не готов'
+      description: 'Узел Longhorn не готов дольше 10 минут (не плановая перезагрузка?). Тома на нём недоступны. Что делать: `kubectl get nodes`, `kubectl -n longhorn-system get pods -o wide`, логи longhorn-manager на узле.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (longhorn_node_status{condition="ready"} == 0) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: longhorn-disk-not-ready
+    title: 'Longhorn: диск не готов'
+    condition: C
+    for: 15m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: 'Longhorn: диск {{ $labels.disk }} на узле {{ $labels.node }} не готов'
+      description: 'Диск Longhorn недоступен (нет раздела /var/mnt/longhorn, ошибка ФС или нет места). Реплики на нём не работают. Что делать: Longhorn UI -> Node -> диск, `talosctl -n <узел> ls /var/mnt/longhorn`, dmesg ноды.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (longhorn_disk_status{condition="ready"} == 0) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: longhorn-disk-free-low
+    title: 'Longhorn: мало места на диске'
+    condition: C
+    for: 15m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'Longhorn: на узле {{ $labels.node }} свободно меньше 20% диска'
+      description: 'Свободного места на диске Longhorn меньше 20%. Что делать: найти крупные тома/снимки (Longhorn UI), удалить старые снимки, расширить PVC осознанно; в крайнем случае увеличить раздел longhorn на узле.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (1 - longhorn_node_storage_usage_bytes / longhorn_node_storage_capacity_bytes < 0.20 and 1 - longhorn_node_storage_usage_bytes / longhorn_node_storage_capacity_bytes >= 0.10) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: longhorn-disk-free-crit
+    title: 'Longhorn: места почти нет'
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: 'Longhorn: на узле {{ $labels.node }} свободно меньше 10% диска'
+      description: 'Диск Longhorn почти заполнен: Longhorn перестаёт создавать реплики и снимки, тома могут уйти в ошибку записи. Что делать срочно: освободить место (снимки, ненужные тома, логи GitLab), затем расширять раздел.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (1 - longhorn_node_storage_usage_bytes / longhorn_node_storage_capacity_bytes < 0.10) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: longhorn-rebuild-stuck
+    title: 'Longhorn: ребилд затянулся'
+    condition: C
+    for: 1h
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'Longhorn: реплика {{ $labels.replica }} тома {{ $labels.volume }} перестраивается больше часа'
+      description: 'Реплика в режиме WriteOnly (ребилд) дольше часа — обычно минуты. Что делать: Longhorn UI -> Volume, `kubectl -n longhorn-system get engines.longhorn.io,replicas.longhorn.io`, сеть/диск узла.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (longhorn_engine_replica_mode{mode="WO"} == 1) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: longhorn-replica-error
+    title: 'Longhorn: реплика в ошибке'
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: critical
+    annotations:
+      summary: 'Longhorn: реплика {{ $labels.replica }} тома {{ $labels.volume }} в состоянии ошибки'
+      description: 'Реплика отказала (режим ERR или состояние error). При одной реплике на том это прямая угроза данным. Что делать: Longhorn UI -> Volume -> реплики, логи instance-manager на узле; проверить диск (SMART/ФС) и свободное место.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (longhorn_engine_replica_mode{mode="ERR"} == 1 or longhorn_replica_state{state="error"} == 1) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: longhorn-metrics-missing
+    title: 'Longhorn: нет метрик менеджера'
+    condition: C
+    for: 10m
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+    annotations:
+      summary: 'Longhorn: longhorn-manager не отдаёт метрики ({{ $labels.instance }})'
+      description: 'Не собираются метрики longhorn-manager: алерты по томам слепы. Что делать: `kubectl -n longhorn-system get pods -l app=longhorn-manager -o wide`, CiliumNetworkPolicy longhorn-manager-metrics.'
+    data:
+    - refId: A
+      datasourceUid: victoriametrics
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        datasource: *id001
+        expr: (up{job="longhorn-backend"} == 0 or absent(up{job="longhorn-backend"} == 1)) * 0 + 1
+        instant: true
+        range: false
+        refId: A
+        editorMode: code
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+        settings:
+          mode: dropNN
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  resyncPeriod: 30m

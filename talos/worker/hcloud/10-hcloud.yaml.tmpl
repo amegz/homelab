@@ -1,0 +1,43 @@
+# ШАБЛОН воркера на Hetzner Cloud (платформа hcloud). Значения: cluster.env + переменные hcloud/install.sh (W_FQDN, W_LOCATION, W_ROLE).
+# Сеть НЕ задаём: на hcloud Talos берёт её из метаданных (DHCPv4 /32 + шлюз вне подсети, IPv6 статикой + fe80::1).
+# Установка не из maintenance-режима с UnattendedInstallConfig: образ hcloud пишется на диск в rescue (см. install.sh).
+# gen config 1.14 кладёт отдельный документ UnattendedInstallConfig; образ hcloud уже установлен на диск, а
+# машинный конфиг (machine.install) он не допускает одновременно — удаляем документ.
+apiVersion: v1alpha1
+kind: UnattendedInstallConfig
+$patch: delete
+---
+apiVersion: v1alpha1
+kind: HostnameConfig
+hostname: ${W_FQDN}
+---
+apiVersion: v1alpha1
+kind: KubeNodeConfig
+labels:
+  location: ${W_LOCATION}
+  provider: hetzner
+  storage: VM
+  longhorn: "true"
+  role: ${W_ROLE}
+# Taint role=<роль> воркеру через KubeNodeConfig.taints НЕ задать: NodeRestriction запрещает kubelet воркера менять taints своей ноды
+# ("node is not allowed to modify taints"). Вместо этого — флаг kubelet register-with-taints (ниже), он действует при РЕГИСТРАЦИИ ноды;
+# на уже живой ноде taint ставится вручную: kubectl taint nodes <нода> role=<роль>:NoSchedule.
+# Инфраструктура (Cilium, Longhorn, cert-manager, ...) терпит любой role, приложения — только свой.
+---
+# dual-stack, как на control plane (иначе kubelet выберет только IPv4)
+apiVersion: v1alpha1
+kind: KubeNetworkConfig
+podSubnets:
+  - 10.244.0.0/16
+  - fd00:10:244::/56
+serviceSubnets:
+  - 10.96.0.0/12
+  - fd00:10:96::/108
+---
+# обновления Talos: образ с нашими расширениями (iscsi-tools, util-linux-tools) для hcloud
+machine:
+  install:
+    image: factory.talos.dev/hcloud-installer/${SCHEMATIC_ID}:${TALOS_VERSION}
+  kubelet:
+    extraArgs:
+      register-with-taints: role=${W_ROLE}:NoSchedule

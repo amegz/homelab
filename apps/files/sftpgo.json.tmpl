@@ -1,0 +1,49 @@
+{
+  "common": {
+    "proxy_protocol": 1,
+    "proxy_allowed": ["fd00:10:244::/48", "10.244.0.0/16"]
+  },
+  "sftpd": {
+    "bindings": [{"port": ${SFTP_PORT}}],
+    "max_auth_tries": 3,
+    "password_authentication": false,
+    "keyboard_interactive_authentication": false
+  },
+  "data_provider": {
+    "pre_login_hook": "http://127.0.0.1:8099/hook",
+    "create_default_admin": true
+  },
+  "httpd": {
+    "bindings": [
+      {
+        "port": 8080,
+        "enable_web_admin": false,
+        "enable_web_client": true,
+        "enable_rest_api": false,
+        "render_openapi": false,
+        "client_ip_proxy_header": "X-Forwarded-For",
+        "proxy_allowed": ["fd00:10:244::/48", "10.244.0.0/16", "192.0.2.10/32", "${GIT_V4}/32", "${GIT_V6}/128"],
+        "security": {
+          "enabled": true,
+          "https_proxy_headers": [{"key": "X-Forwarded-Proto", "value": "https"}]
+        },
+        "oidc": {
+          "config_url": "https://${GIT_FQDN}",
+          "redirect_base_url": "https://${FILES_FQDN}",
+          "username_field": "preferred_username",
+          "scopes": ["openid", "profile", "email"]
+        }
+      },
+      {
+        "address": "127.0.0.1",
+        "port": 8081,
+        "enable_web_admin": true,
+        "enable_web_client": false,
+        "enable_rest_api": true
+      }
+    ],
+    "templates_path": "/usr/share/sftpgo/templates",
+    "static_files_path": "/usr/share/sftpgo/static",
+    "openapi_path": "/usr/share/sftpgo/openapi"
+  }
+}

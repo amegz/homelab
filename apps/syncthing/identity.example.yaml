@@ -1,0 +1,8 @@
+# Пример: настоящие значения в репозиторий не включены, подставьте свои.
+apiVersion: v1
+kind: Secret
+metadata: {name: syncthing-identity, namespace: syncthing}
+type: Opaque
+stringData:
+  cert.pem: "<DEVICE_CERT_PEM>"
+  key.pem: "<DEVICE_KEY_PEM>"

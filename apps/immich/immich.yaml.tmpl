@@ -1,0 +1,186 @@
+# Immich (фото) на домашнем NAS (нода nas, role=home). ШАБЛОН: рендер lib/common.sh (cluster.env).
+# Состав: immich-server (веб + API + фоновые задания), immich-ml (распознавание лиц/поиск, GPU Intel через OpenVINO), valkey (очередь заданий), БД — apps/immich/postgres.yaml.tmpl.
+# Каталоги на tank (создаёт владелец один раз, см. README; type Directory — без пула под не стартует, а не пишет на NVMe):
+#   /var/mnt/tank/immich/storage -> /data     хранилище Immich (оригиналы, профили, дампы БД). Immich сам решает, как раскладывать файлы: руками сюда фото НЕ класть
+#   /var/mnt/tank/immich/import  — «входящие» (inbox.yaml.tmpl): серверу не нужны; CronJob загружает оттуда файлы в Immich и удаляет их
+# Миниатюры и кэш моделей — на NVMe ноды (/var/lib/immich): восстановимы (задание «Generate thumbnails»), зато лента листается быстро и ZFS не нагружается мелкими файлами.
+# Все процессы — uid/gid 1001 (как Syncthing); владельца каталога выставляет init-контейнер prep.
+apiVersion: v1
+kind: Service
+metadata: {name: immich-server, namespace: immich}
+spec:
+  selector: {app: immich-server}
+  ipFamilyPolicy: SingleStack
+  ipFamilies: [IPv6]          # как у Plex/Syncthing: pod-IP достижим с любой ноды (Envoy Gateway на hostNetwork)
+  ports: [{name: http, port: 2283, targetPort: 2283}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: immich-ml, namespace: immich}
+spec:
+  selector: {app: immich-ml}
+  ipFamilyPolicy: SingleStack
+  ipFamilies: [IPv6]
+  ports: [{name: http, port: 3003, targetPort: 3003}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: valkey, namespace: immich}
+spec:
+  selector: {app: valkey}
+  ipFamilyPolicy: SingleStack
+  ipFamilies: [IPv6]
+  ports: [{name: redis, port: 6379, targetPort: 6379}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: valkey, namespace: immich}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: valkey}}
+  template:
+    metadata: {labels: {app: valkey}}
+    spec:
+      nodeSelector: {role: home}
+      tolerations: [{key: home, operator: Exists, effect: NoSchedule}]
+      automountServiceAccountToken: false
+      containers:
+      - name: valkey
+        image: docker.io/valkey/valkey:${VALKEY_VERSION}
+        args: ["--save", "", "--appendonly", "no", "--bind", "::", "--protected-mode", "no"]   # очередь одноразовая: после рестарта Immich сам ставит задания заново; доступ ограничен сетью кластера
+        ports: [{name: redis, containerPort: 6379}]
+        securityContext: {runAsUser: 1001, runAsGroup: 1001, runAsNonRoot: true, allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        readinessProbe: {exec: {command: [valkey-cli, -h, "::1", ping]}, periodSeconds: 10}
+        resources:
+          requests: {cpu: 20m, memory: 64Mi}
+          limits: {memory: 512Mi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: immich-ml, namespace: immich}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: immich-ml}}
+  template:
+    metadata: {labels: {app: immich-ml}}
+    spec:
+      nodeSelector: {role: home}
+      tolerations: [{key: home, operator: Exists, effect: NoSchedule}]
+      automountServiceAccountToken: false
+      initContainers:
+      - name: prep
+        image: docker.io/library/busybox:1.36
+        command: [sh, -c, "chown 1001:1001 /cache"]
+        securityContext: {runAsUser: 0}
+        volumeMounts: [{name: ml-cache, mountPath: /cache}]
+      containers:
+      - name: ml
+        image: ghcr.io/immich-app/immich-machine-learning:${IMMICH_VERSION}-openvino   # вариант с OpenVINO: считает на Intel UHD 730 (тот же /dev/dri, что у Plex)
+        env:
+        - {name: MACHINE_LEARNING_CACHE_FOLDER, value: /cache}
+        - {name: MPLCONFIGDIR, value: /tmp/mpl}
+        - {name: HOME, value: /tmp}
+        - {name: IMMICH_HOST, value: "::"}          # слушать IPv6 (Service IPv6-only)
+        ports: [{name: http, containerPort: 3003}]
+        # privileged — как у Plex — только ради доступа к /dev/dri (cgroup-правила устройств); процесс при этом не root, а renderD128 открыт всем (crw-rw-rw-)
+        securityContext: {privileged: true, runAsUser: 1001, runAsGroup: 1001, runAsNonRoot: true}
+        volumeMounts:
+        - {name: dri, mountPath: /dev/dri}
+        - {name: ml-cache, mountPath: /cache}
+        - {name: tmp, mountPath: /tmp}
+        startupProbe: {httpGet: {path: /ping, port: 3003}, periodSeconds: 10, failureThreshold: 60}
+        readinessProbe: {httpGet: {path: /ping, port: 3003}, periodSeconds: 30, timeoutSeconds: 5}
+        resources:
+          requests: {cpu: 250m, memory: 1Gi}
+          limits: {memory: 12Gi}         # OpenVINO ест больше памяти, чем CPU-вариант; 06.11 поднято с 8 ГиБ про запас (нода 62 ГиБ, общая с Plex и ВМками)
+      volumes:
+      - {name: dri, hostPath: {path: /dev/dri, type: Directory}}     # Intel UHD 730 (драйвер i915 из расширения siderolabs/i915), как у Plex
+      - {name: ml-cache, hostPath: {path: /var/lib/immich/ml-cache, type: DirectoryOrCreate}}   # отдельный hostPath-том (как у Syncthing), НЕ subPath: через subPath каталог оказывался на overlay и принадлежал root
+      - {name: tmp, emptyDir: {}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: immich-server, namespace: immich}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: immich-server}}
+  template:
+    metadata: {labels: {app: immich-server}}
+    spec:
+      nodeSelector: {role: home}
+      tolerations: [{key: home, operator: Exists, effect: NoSchedule}]
+      automountServiceAccountToken: false
+      initContainers:
+      - name: prep
+        image: docker.io/library/busybox:1.36
+        # миниатюры на NVMe и хранилище на tank отдаём uid 1001 (рекурсивно только пока владелец каталога другой — после первого раза это мгновенно)
+        command:
+        - sh
+        - -c
+        - |
+          set -e
+          chown 1001:1001 /thumbs
+          [ "$(stat -c %u /data)" = 1001 ] || { echo "storage: владелец $(stat -c %u /data) -> 1001"; chown -R 1001:1001 /data; }
+        securityContext: {runAsUser: 0}
+        volumeMounts:
+        - {name: thumbs, mountPath: /thumbs}
+        - {name: storage, mountPath: /data}
+      containers:
+      - name: server
+        image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION}
+        env:
+        - {name: IMMICH_MEDIA_LOCATION, value: /data}
+        - {name: IMMICH_HOST, value: "::"}          # слушать IPv6
+        - {name: DB_HOSTNAME, value: immich-db-rw}
+        - {name: DB_DATABASE_NAME, value: immich}
+        - {name: DB_USERNAME, valueFrom: {secretKeyRef: {name: immich-db-app, key: username}}}
+        - {name: DB_PASSWORD, valueFrom: {secretKeyRef: {name: immich-db-app, key: password}}}
+        - {name: REDIS_HOSTNAME, value: valkey}
+        - {name: IMMICH_MACHINE_LEARNING_URL, value: "http://immich-ml:3003"}
+        - {name: TZ, value: Etc/UTC}
+        - {name: IMMICH_TELEMETRY_INCLUDE, value: all}   # метрики Prometheus: API :8081, фоновые задания :8082 (podscrape.yaml)
+        ports:
+        - {name: http, containerPort: 2283}
+        - {name: m-api, containerPort: 8081}
+        - {name: m-jobs, containerPort: 8082}
+        securityContext: {runAsUser: 1001, runAsGroup: 1001, runAsNonRoot: true, allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        volumeMounts:
+        - {name: storage, mountPath: /data}
+        - {name: thumbs, mountPath: /data/thumbs}
+        startupProbe: {httpGet: {path: /api/server/ping, port: 2283}, periodSeconds: 10, failureThreshold: 90}   # первый старт: миграции БД
+        readinessProbe: {httpGet: {path: /api/server/ping, port: 2283}, periodSeconds: 20, timeoutSeconds: 5}
+        resources:
+          requests: {cpu: 300m, memory: 2Gi}
+          limits: {memory: 16Gi}         # 06.11: при 6 ГиБ сервер убивал OOM во время массовой загрузки (миниатюры, видео, 46 тыс. файлов); нода nas 62 ГиБ, занято ~30%
+      volumes:
+      - {name: thumbs, hostPath: {path: /var/lib/immich/thumbs, type: DirectoryOrCreate}}
+      - {name: storage, hostPath: {path: /var/mnt/tank/immich/storage, type: Directory}}
+---
+# Метрики сервера Immich (HTTP API :8081, фоновые задания :8082) -> VictoriaMetrics (apps/monitoring). Нужны CRD ServiceMonitor (operators/prometheus-crds).
+# Включает IMMICH_TELEMETRY_INCLUDE=all в Deployment выше. Очередей и счётчиков библиотеки Immich сам не отдаёт.
+# С v3.4.1 экспортёр слушает ТОЛЬКО IPv4 (в коде жёстко host '0.0.0.0', PR #33203; до этого — '::', обе семьи), а PodMonitor ходит по первому адресу пода (IPv6),
+# поэтому собираем через одностековый IPv4-Service (как gitlab-metrics-v4 в apps/git/podmonitor.yaml): адреса endpoints — IPv4 пода.
+# Метка job переписана на прежнюю «immich/immich-server» — на неё завязаны дашборд и алерты (dashboards.py). Прежний PodMonitor immich-server удалён.
+apiVersion: v1
+kind: Service
+metadata: {name: immich-metrics-v4, namespace: immich, labels: {app: immich-metrics-v4}}
+spec:
+  clusterIP: None
+  ipFamilyPolicy: SingleStack
+  ipFamilies: [IPv4]
+  selector: {app: immich-server}
+  ports:
+  - {name: m-api, port: 8081, targetPort: m-api}
+  - {name: m-jobs, port: 8082, targetPort: m-jobs}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata: {name: immich-server, namespace: immich}
+spec:
+  selector: {matchLabels: {app: immich-metrics-v4}}
+  endpoints:
+  - {port: m-api, path: /metrics, interval: 30s, relabelings: [{targetLabel: job, replacement: immich/immich-server}, {targetLabel: component, replacement: api}]}
+  - {port: m-jobs, path: /metrics, interval: 30s, relabelings: [{targetLabel: job, replacement: immich/immich-server}, {targetLabel: component, replacement: jobs}]}
