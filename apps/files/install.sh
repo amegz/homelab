@@ -16,7 +16,7 @@ if [ -f "$HERE/host-keys.yaml" ]; then
   step "ключи хоста SFTPGo (Secret sftpgo-host-keys из host-keys.yaml; первый раз файл создаёт save-host-keys.sh)"
   kubectl apply "${KDRY[@]}" -f "$HERE/host-keys.yaml" >/dev/null
 else
-  echo "нет apps/files/host-keys.yaml: SFTPGo создаст ключи хоста сам; после установки запустить apps/files/save-host-keys.sh и закоммитить файл"
+  echo "нет apps/files/host-keys.yaml: SFTPGo создаст ключи хоста сам; после установки запустить apps/files/save-host-keys.sh и сохранить файл"
 fi
 step "конфиги: SFTPGo (sftpgo.json), hook (hook.py), haproxy"
 kubectl -n files create configmap sftpgo-config --from-file=sftpgo.json="$(render "$HERE/sftpgo.json.tmpl")" --dry-run=client -o yaml | kubectl apply "${KDRY[@]}" -f - >/dev/null

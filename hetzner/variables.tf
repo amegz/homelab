@@ -10,7 +10,7 @@ variable "node_name" {
 }
 
 variable "server_type" {
-  description = "Тип сервера. Тип сервера Hetzner"
+  description = "Тип сервера Hetzner"
   type        = string
   default     = "cpx32"
 }

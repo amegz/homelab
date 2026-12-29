@@ -2,7 +2,7 @@
 #
 # Что где:
 #   * sftpgo (nas, role=home): SFTP на $SFTP_PORT (hostPort: LAN 192.0.2.10:2222 и IPv6 ноды напрямую) и веб-клиент :8080 (за Gateway, вход OIDC через GitLab). tank смонтирован НА ЗАПИСЬ (/var/mnt/tank -> /tank),
-#     процесс под root, чтобы менять файлы любых владельцев (на tank смесь 1000/1001/101:248/root); новые файлы получают root (uid/gid 0 = «без смены владельца»).
+#     процесс под root, чтобы менять файлы любых владельцев; новые файлы получают root (uid/gid 0 = «без смены владельца»).
 #     Состояние (БД SQLite, ключи хоста) — /var/lib/sftpgo-state на NVMe ноды (ключи хоста держим стабильными: иначе у клиентов «host key changed»).
 #   * pre-login hook (sidecar, apps/files/hook/hook.py): создаёт/обновляет пользователей и берёт их ключи из GitLab при каждом входе; пускает только SFTP_USERS.
 #   * sftp-edge (n3, role=git): haproxy, hostPort $SFTP_PORT на публичном IP n3 -> Service sftpgo (через туннель на nas), PROXY protocol v2 несёт IP клиента.

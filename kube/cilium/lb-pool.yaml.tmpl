@@ -1,4 +1,4 @@
-# ШАБЛОН (рендер: kube/cilium/install.sh -> talos/_out*/rendered/lb-pool.yaml). Пул из собственных адресов ноды. Сервисы type=LoadBalancer делят адрес по sharing-key:
+# ШАБЛОН (рендер: kube/cilium/install.sh -> talos/_out/rendered/lb-pool.yaml). Пул из собственных адресов ноды. Сервисы type=LoadBalancer делят адрес по sharing-key:
 #   metadata.annotations:
 #     lbipam.cilium.io/sharing-key: public          # общий ключ => один IP на несколько сервисов (порты не должны пересекаться)
 #     lbipam.cilium.io/sharing-cross-namespace: "*"  # если сервисы в разных namespace

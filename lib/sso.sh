@@ -6,7 +6,7 @@
 # без группы пустил бы любой аккаунт GitLab
 sso_require_group() { [ -n "${SSO_GITLAB_GROUP:-}" ] || { echo "SSO_GITLAB_GROUP пуст в cluster.env — без группы пустил бы любой аккаунт GitLab"; exit 1; }; }
 
-# sso_secret <ns>: Secret oauth2-proxy в namespace (копия из kubevirt-manager — там его создал владелец; значения не печатаются)
+# sso_secret <ns>: копия Secret oauth2-proxy из kubevirt-manager (там он создаётся вручную) в указанный namespace; значения не печатаются
 sso_secret() {
   local ns=$1; [ "$DRY" = 1 ] && return 0
   kubectl -n "$ns" get secret oauth2-proxy >/dev/null 2>&1 && return 0

@@ -3,7 +3,7 @@
 
 Запуск: python3 -I apps/zfs-tools/dashboards.py  -> пишет dashboards.yaml и alerts.yaml рядом.
 Метрики: job=zfs-exporter (pdf/zfs_exporter) и job=smartctl-exporter-prometheus-smartctl-exporter (namespace monitoring-agents).
-Только чтение метрик: ни zpool, ни zfs не вызываются (tank — личный архив владельца).
+Только чтение метрик: ни zpool, ни zfs не вызываются (дашборд не должен влиять на пул).
 """
 import os
 import sys
@@ -50,14 +50,14 @@ HEALTH_MAP = [{"type": "value", "options": {
     "6": {"text": "SUSPENDED", "color": CRIT, "index": 6}}}]
 
 P = 'pool="tank"'
-# Алерты по месту — в абсолютных числах на «доступно владельцу» (архив растёт медленно, проценты сырой ёмкости вводили в заблуждение)
+# Алерты по месту — в абсолютных числах на «доступно для записи» (архив растёт медленно, а проценты сырой ёмкости вводят в заблуждение)
 AVAIL = 'zfs_dataset_available_bytes{name="tank"}'
 AVAIL_LOW, AVAIL_CRIT = 3 * 2**40, int(1.5 * 2**40)  # 3 ТиБ и 1,5 ТиБ
 ALLOC, SIZE, FREE = (f"zfs_pool_allocated_bytes{{{P}}}", f"zfs_pool_size_bytes{{{P}}}", f"zfs_pool_free_bytes{{{P}}}")
 
 z = Dash("ZFS tank", "zfs-tank", tags=["storage", "zfs", "nas"],
          description="Пул tank на nas: здоровье, ёмкость и прогноз заполнения, фрагментация, датасеты и снимки. "
-                     "Источник: zfs-exporter. Это личный архив владельца — дашборд только читает метрики.")
+                     "Источник: zfs-exporter. Дашборд только читает метрики.")
 z.row("Сводка")
 z.add(stat("Здоровье пула", f"zfs_pool_health{{{P}}}", unit="none", mappings=HEALTH_MAP, color_mode="background",
            graph=False, decimals=0, text_size=34,
@@ -66,13 +66,13 @@ z.add(stat("Здоровье пула", f"zfs_pool_health{{{P}}}", unit="none", 
       w=4, h=4)
 z.add(stat("Занято", f"100 * {ALLOC} / {SIZE}", unit="percent", decimals=1, thresholds=steps((75, WARN), (85, SERIOUS), (92, CRIT)),
            description="Доля занятого места в пуле (сырая ёмкость, как в zpool list). От 85% скорость записи падает и ZFS "
-                       "хуже находит место; алерты смотрят на место, доступное владельцу: warning при < 3 ТиБ, critical при < 1,5 ТиБ."),
+                       "хуже находит место; алерты смотрят на место, доступное для записи: warning при < 3 ТиБ, critical при < 1,5 ТиБ."),
       w=4, h=4)
 z.add(stat("Свободно в пуле", FREE, unit="bytes", decimals=2,
            description="Свободное место в пуле (сырое, включая паритет), без цветовых порогов. "
-                       "Реально доступное для записи место меньше: см. «Доступно владельцу» — по нему работают алерты."),
+                       "Реально доступное для записи место меньше: см. «Доступно для записи» — по нему работают алерты."),
       w=4, h=4)
-z.add(stat("Доступно владельцу", AVAIL, unit="bytes", decimals=2,
+z.add(stat("Доступно для записи", AVAIL, unit="bytes", decimals=2,
            thresholds=inv_steps((AVAIL_CRIT, SERIOUS), (AVAIL_LOW, GOOD), base=CRIT),
            description="Сколько реально можно записать в корневой датасет tank (после паритета RAIDZ и резерва ZFS). "
                        "Это число, на которое надо ориентироваться при копировании больших архивов. "
@@ -178,7 +178,7 @@ s.add(stat("Проблемные сектора", f"sum({BADSEC})", unit="none",
       w=4, h=4)
 s.add(stat("Журнал ошибок ATA", f"sum(smartctl_device_error_log_count{{{SJ}}})", unit="none", decimals=0,
            thresholds=steps((1, WARN)),
-           description="Накопительное число записей в журнале ошибок SMART у HDD (sdb и sda имеют старые записи; "
+           description="Накопительное число записей в журнале ошибок SMART у HDD (старые записи остаются навсегда; "
                        "smartctl тогда возвращает статус 64). Важен РОСТ числа, а не значение."),
       w=4, h=4)
 s.add(stat("Износ NVMe", f'smartctl_device_percentage_used{{{SJ},device=~"nvme.*"}}', unit="percent", decimals=0,
@@ -191,7 +191,7 @@ s.add(timeseries("Температура дисков", [(TEMP(',device=~"$dev"'
                                         ("vector(60)", "Предел HDD по паспорту, 60 °C")],
                  unit="celsius", colors=False, legend="table", calcs=["lastNotNull", "max"], minv=30, fill=4, decimals=0,
                  description="Температура каждого диска. Красная пунктирная линия — предельная рабочая температура HDD (60 °C). "
-                             "Сейчас большинство HDD выше линии: проверить обдув корпуса NAS."), w=16, h=9)
+                             "Если диски выше линии — проверить обдув корпуса NAS."), w=16, h=9)
 s.panels[-1]["fieldConfig"]["overrides"].append(
     {"matcher": {"id": "byFrameRefID", "options": "B"},
      "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": CRIT}},
@@ -275,18 +275,18 @@ zfs_rules = [
           "ZFS: пул {{ $labels.pool }} не в состоянии ONLINE",
           "zfs_pool_health != 0: 1=DEGRADED, 2=FAULTED, 3=OFFLINE, 4=UNAVAIL, 5=REMOVED, 6=SUSPENDED. Что делать: "
           "`apps/zfs-tools/zt.sh zpool status -v tank` (только чтение) — какой диск потерян; проверить SMART диска (дашборд "
-          "«Диски (SMART)»), кабель/питание. Не делать zpool replace/clear без решения владельца."),
+          "«Диски (SMART)»), кабель/питание. Не делать zpool replace/clear без крайней необходимости."),
     alert("zfs-pool-free-low", "ZFS: мало свободного места", f'{AVAIL} < {AVAIL_LOW} and {AVAIL} >= {AVAIL_CRIT}', "1h",
-          "warning", "ZFS: в пуле {{ $labels.pool }} владельцу доступно меньше 3 ТиБ",
+          "warning", "ZFS: в пуле {{ $labels.pool }} для записи доступно меньше 3 ТиБ",
           "Для записи в tank доступно меньше 3 ТиБ. Что делать: оценить рост на дашборде "
           "«ZFS tank», убрать лишнее (старые снимки)."),
     alert("zfs-pool-free-crit", "ZFS: места почти нет", f'{AVAIL} < {AVAIL_CRIT}', "30m", "critical",
-          "ZFS: в пуле {{ $labels.pool }} владельцу доступно меньше 1,5 ТиБ",
+          "ZFS: в пуле {{ $labels.pool }} для записи доступно меньше 1,5 ТиБ",
           "Критично мало места: запись замедляется, возможны ошибки ENOSPC у SFTP/Syncthing. Что делать немедленно: остановить "
           "крупные записи, освободить место (снимки, ненужные архивы)."),
     alert("zfs-pool-readonly", "ZFS: пул только для чтения", 'zfs_pool_readonly == 1', "5m", "critical",
           "ZFS: пул {{ $labels.pool }} переведён в режим только чтения",
-          "Пул смонтирован read-only (после ошибок, при импорте readonly=on или по решению владельца). SFTP и Syncthing не смогут "
+          "Пул смонтирован read-only (после ошибок, при импорте readonly=on или принудительно). SFTP и Syncthing не смогут "
           "писать. Что делать: `zt.sh zpool status -v tank`, `zt.sh zpool get readonly tank`; причины — в журнале ядра nas."),
     alert("zfs-fill-forecast", "ZFS: заполнение в ближайший месяц",
           f'{FREE} / (-deriv({FREE}[7d])) < 30 * 86400 and deriv({FREE}[7d]) < 0', "6h", "warning",
@@ -307,7 +307,7 @@ smart_rules = [
     alert("smart-status-failed", "SMART: диск в состоянии FAILED", 'smartctl_device_smart_status == 0', "5m", "critical",
           "SMART: диск {{ $labels.device }} не прошёл самооценку (FAILED)",
           "SMART overall-health = FAILED: диск предсказывает отказ. Что делать: `apps/zfs-tools/zt.sh smartctl -a /dev/{{ $labels.device }}`, "
-          "убедиться, что пул ONLINE и копии важных данных есть, заказать замену (замену делает владелец)."),
+          "убедиться, что пул ONLINE и копии важных данных есть, заказать замену (замена выполняется вручную)."),
     alert("smart-hdd-temp-high", "SMART: HDD перегрет",
           'smartctl_device_temperature{temperature_type="current",device!~"nvme.*"} > 65 and '
           'smartctl_device_temperature{temperature_type="current",device!~"nvme.*"} <= 70', "30m", "warning",

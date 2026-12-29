@@ -104,7 +104,7 @@ d.add(timeseries("CPU (ядер)", [
     ('sum(rate(container_cpu_usage_seconds_total{namespace="mail",container="postgres"}[$__rate_interval]))', "PostgreSQL (stalwart-db)")],
     unit="short", decimals=3,
     description="Потребление CPU в ядрах. Stalwart в покое — тысячные доли ядра, под нагрузкой (приём пачки писем, антиспам) — до 0.3. "
-                "Нода m тесная по CPU: устойчивый рост — искать виновника."), w=8, h=7)
+                "Нода m общая с control plane: устойчивый рост — искать виновника."), w=8, h=7)
 d.add(timeseries("Память (рабочий набор)", [
     ('sum(container_memory_working_set_bytes{namespace="mail",container="stalwart"})', "Stalwart"),
     ('sum(container_memory_working_set_bytes{namespace="mail",container="postgres"})', "PostgreSQL (stalwart-db)")],
@@ -123,7 +123,7 @@ s = Dash("Почта: безопасность и хранилище", "mail-sec
 
 s.row("Сводка за сутки")
 s.add(stat("Неудачных входов", inc("auth_failed", "24h"), unit="short", decimals=0, thresholds=steps((1500, WARN), (4000, CRIT)),
-           graph=False, description="Неудачные попытки входа за 24 часа. Фон интернета ~1000 в сутки (боты подбирают пароли и "
+           graph=False, description="Неудачные попытки входа за 24 часа. Фон интернета — сотни и тысячи в сутки (боты подбирают пароли и "
                                     "упираются в баны); в несколько раз больше — целевая атака."), w=4, h=4)
 s.add(stat("Успешных входов", inc("auth_success", "24h"), unit="short", decimals=0, graph=False,
            description="Успешные аутентификации (почтовые клиенты, отправка) за 24 часа. Падение до нуля при работающих клиентах — "
@@ -230,7 +230,7 @@ rules = [
     alert("mail-auth-spike", "Всплеск неудачных входов",
           f'sum(increase(stalwart_auth_failed_total{{{J}}}[15m])) > 250', for_="10m", severity="warning",
           summary="Подбор паролей: более 250 неудачных входов за 15 минут",
-          description="Неудачных аутентификаций заметно больше фона (обычно до 50 за 15 минут, максимум за неделю — 74). Скорее всего, брутфорс "
+          description="Неудачных аутентификаций заметно больше фона (обычный фон — десятки за 15 минут). Скорее всего, брутфорс "
                       "по почтовым аккаунтам. Stalwart банит адреса сам. Что делать: убедиться, что бан работает (дашборд «Почта: безопасность»), "
                       "при целевой атаке на конкретный ящик — сменить пароль и включить 2FA."),
     alert("mail-container-restarts", "Контейнеры почты перезапускаются",

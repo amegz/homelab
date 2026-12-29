@@ -1,9 +1,8 @@
-# Stalwart 1.x (с 12.11; до этого 0.16): в config.json только подключение к DataStore (PostgreSQL, CNPG `stalwart-db`), всё остальное хранится в БД.
-# БД — `stalwart_v1` (ConfigMap stalwart-config-v1), перенесена из 0.16 мигратором 12.11; старое убрано 10.12.
-# Письма лежат в PostgreSQL (blob/search store по умолчанию = data store); объём ~2.4 GB, том БД 20Gi.
+# Stalwart: в config.json только подключение к DataStore (PostgreSQL, CNPG `stalwart-db`, база `stalwart_v1`), всё остальное хранится в БД.
+# Письма лежат в PostgreSQL (blob/search store по умолчанию = data store); том БД 20Gi.
 # Секрет stalwart-admin (НЕ в git) создаёт install.sh (случайный пароль). Версия образа — STALWART_VERSION в cluster.env (шаблон: ./install.sh рендерит).
 # Пока только ClusterIP; наружу (LB 25/465/587/993, маршруты Gateway) — отдельными манифестами.
-# Подключение Stalwart 1.x: тот же сервер PostgreSQL, база stalwart_v1 (формат 1.x).
+# Подключение Stalwart к PostgreSQL.
 apiVersion: v1
 kind: ConfigMap
 metadata: {name: stalwart-config-v1, namespace: mail}
@@ -69,7 +68,7 @@ spec:
         - {name: tls, mountPath: /run/secrets/tls, readOnly: true}
         resources:
           requests: {cpu: 100m, memory: 256Mi}
-          limits: {memory: 2Gi}     # 1.x: после миграции перестраивается полнотекстовый индекс (извлечение текста из вложений) — 1Gi мог не хватить
+          limits: {memory: 2Gi}     # запас на полнотекстовый индекс (извлечение текста из вложений)
       volumes:
       - name: config
         configMap: {name: stalwart-config-v1}

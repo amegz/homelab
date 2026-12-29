@@ -1,5 +1,5 @@
-# ШАБЛОН воркера «домашний NAS» (значения: cluster.env + nas-lab.env; рендерит install.sh). Воркер ТОЛЬКО воркер: control plane на `m`.
-# Установка на ТОТ ЖЕ NVMe, где была Ubuntu (wipe: true стирает ТОЛЬКО диск по селектору), диски tank не трогаются.
+# ШАБЛОН воркера «домашний NAS» (значения: cluster.env + nas.env; рендерит install.sh). Нода только воркер: control plane на `m`.
+# wipe: true стирает ТОЛЬКО диск по селектору, диски ZFS-пула не трогаются.
 apiVersion: v1alpha1
 kind: UnattendedInstallConfig
 installer:
@@ -15,7 +15,7 @@ name: net0
 selector:
   match: glob("${N_MAC}", mac(link.permanent_addr))
 ---
-# IPv6 статикой (SLAAC не нужен), шлюз — link-local роутера. IPv4: либо DHCP (11-dhcp4.yaml, лаба), либо статикой, если задан N_V4 (реальный NAS)
+# IPv6 статикой (SLAAC не нужен), шлюз — link-local роутера. IPv4: статикой, если задан N_V4, иначе DHCP (11-dhcp4.yaml)
 apiVersion: v1alpha1
 kind: LinkConfig
 name: net0
@@ -40,7 +40,7 @@ labels:
   location: ${N_LOCATION}
   role: ${N_ROLE}
 # Taint `home:NoSchedule` через KubeNodeConfig.taints воркеру не задать (NodeRestriction) -> kubelet register-with-taints (ниже).
-# Ключ `home`, а не `role`: Longhorn и cilium-operator/hubble терпят `role` Exists и сели бы на нестабильную домашнюю ноду.
+# Ключ `home`, а не `role`: Longhorn и cilium-operator/hubble терпят `role` Exists и сели бы и на домашнюю ноду с менее надёжной связью.
 ---
 # dual-stack, как на остальных нодах (иначе kubelet выберет только IPv4)
 apiVersion: v1alpha1

@@ -1,11 +1,10 @@
 #!/bin/bash
-# Запуск утилит ZFS (zpool, zfs, smartctl, sh) в toolbox на ноде nas. Только прод.
+# Запуск утилит ZFS (zpool, zfs, smartctl, sh) в toolbox на ноде nas.
 #   apps/zfs-tools/zt.sh zpool status            apps/zfs-tools/zt.sh zfs list -t snapshot
 #   apps/zfs-tools/zt.sh smartctl -a /dev/sdc    apps/zfs-tools/zt.sh sh                      (интерактивно)
 #   apps/zfs-tools/zt.sh mc /tank              файловый менеджер (tank смонтирован на ЗАПИСЬ в /tank); ncdu /tank — занятое место
 #   apps/zfs-tools/zt.sh down                    погасить toolbox (replicas=0)
 # Toolbox обычно уже работает; если погашен (down) — поднимается сам (20–60 с: образы, зависимости). zpool/zfs — через предохранители (см. scripts/zpool, scripts/zfs).
-LAB=0
 HERE="$(cd "$(dirname "$0")" && pwd)"; . "$HERE/../../lib/common.sh"
 [ $# -ge 1 ] || { sed -n '2,7p' "$0"; exit 1; }
 K=(kubectl -n zfs-tools)

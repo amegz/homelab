@@ -6,7 +6,7 @@
 Источники: node-exporter (job prometheus-node-exporter), cAdvisor, kubelet, kube-state-metrics, etcd, kube-apiserver,
 kube-scheduler, kube-controller-manager.
 
-Особенности данных (проверено на проде 04.11):
+Особенности данных:
 - у node-exporter instance = IP:9100, имя ноды берём из node_uname_info{nodename} (join по instance);
 - у kube-state-metrics namespace/pod объекта лежат в exported_namespace/exported_pod (namespace/pod = сам под KSM);
 - у cAdvisor и kubelet instance = имя ноды, namespace/pod настоящие; их собирают только m и n3 (nas не скрейпится).
@@ -25,7 +25,7 @@ HEADER = """Дашборды и правила алертов базового �
 
 NODE_COLORS = {"m": CAT[0], "n3": CAT[1], "nas": CAT[2]}      # одна нода = один цвет на всех графиках
 FS_EXCL = 'fstype!~"tmpfs|overlay|squashfs|rootfs|devtmpfs|ramfs"'
-FS_EXCL_ZFS = 'fstype!~"tmpfs|overlay|squashfs|rootfs|devtmpfs|ramfs|zfs"'     # ZFS tank — зона другого владельца
+FS_EXCL_ZFS = 'fstype!~"tmpfs|overlay|squashfs|rootfs|devtmpfs|ramfs|zfs"'     # ZFS — отдельные алерты мониторинга
 
 
 def nj(expr, var=True):
@@ -400,8 +400,8 @@ def alerts():
                    "На ноде {{ $labels.nodename }} доступно меньше 5% памяти",
                    "MemAvailable ниже 5% уже 15 минут (свопа нет). Посмотреть топ потребителей на дашборде «Поды и namespace», "
                    "`kubectl top pod -A --sort-by=memory`; при необходимости уменьшить нагрузку или лимиты. "
-                   "На n3 (8 ГБ, GitLab ~4 ГБ) штатно 6–9%, порог 5% стоит чуть ниже (был 10% — алерт висел постоянно, правка 12.11); "
-                   "критический порог — 4%. Настоящее лечение для n3 — сервер на 16 ГБ."))
+                   "На n3 (8 ГБ, GitLab ~4 ГБ) штатно 6–9%, порог 5% стоит чуть ниже; "
+                   "критический порог — 4%."))
     A.append(alert("k8s-node-mem-critical", "Критически мало памяти",
                    n("node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.04"), "5m", "critical",
                    "На ноде {{ $labels.nodename }} осталось меньше 4% памяти — скоро OOM",
@@ -411,7 +411,7 @@ def alerts():
                    n("increase(node_vmstat_oom_kill[15m]) > 0"), "5m", "warning",
                    "На ноде {{ $labels.nodename }} ядро убило процесс по нехватке памяти (OOM)",
                    "За последние 15 минут было OOM-убийство. Найти жертву: `talosctl -n <ip> dmesg | grep -i oom` и "
-                   "`kubectl get pods -A | grep -i oom`; поднять лимиты памяти или убрать виновника. У nas с загрузки уже 34 события — это счётчик, считаем только новые."))
+                   "`kubectl get pods -A | grep -i oom`; поднять лимиты памяти или убрать виновника. Это счётчик, считаются только новые события."))
     for sev, thr, pct, fr in (("warning", "0.15", "85", "15m"), ("critical", "0.08", "92", "10m")):
         A.append(alert(f"k8s-disk-{'warn' if sev == 'warning' else 'crit'}", f"Диск заполнен более {pct}%",
                        n(f"node_filesystem_avail_bytes{{{FS_EXCL_ZFS}}} / node_filesystem_size_bytes{{{FS_EXCL_ZFS}}} < {thr}"),

@@ -119,7 +119,7 @@ rules = [
           for_="15m", severity="warning",
           summary="Immich: контейнер {{ $labels.exported_container }} занял больше 92% лимита памяти",
           description="Скорее всего, массовая обработка (миниатюры, видео, OCR). Если держится долго или были OOM — поднять limits в apps/immich/immich.yaml.tmpl "
-                      "(сейчас сервер 16 ГиБ, ML 12 ГиБ; на nas 62 ГиБ, делит с Plex и ВМками) и повторить установщик."),
+                      "(нода nas общая с Plex и ВМками) и повторить установщик."),
     alert("immich-oom", "Immich: контейнер убит по памяти (OOM)",
           f'(kube_pod_container_status_last_terminated_reason{{{KS},reason="OOMKilled"}} == 1) '
           f'and on(exported_namespace, exported_pod, exported_container) (increase(kube_pod_container_status_restarts_total{{{KS}}}[30m]) > 0)',

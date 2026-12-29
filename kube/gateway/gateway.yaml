@@ -36,7 +36,7 @@ spec:
   - name: https-git
     port: 443
     protocol: HTTPS
-    hostname: git.example.com           # GitLab (нода role=git). Секрет git-example-com-tls: до переключения DNS кладётся вручную, затем Certificate apps/git/certificate-git.yaml
+    hostname: git.example.com           # GitLab (нода role=git). Секрет git-example-com-tls — Certificate из apps/git
     tls:
       mode: Terminate
       certificateRefs: [{name: git-example-com-tls}]

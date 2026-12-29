@@ -1,4 +1,4 @@
-# helm upgrade --install grafana-operator grafana-operator --namespace monitoring --repo oci://ghcr.io/grafana/helm-charts ...  (см. install.sh)
+# Значения чарта grafana-operator (ставит install.sh этой папки).
 # Оператор Grafana: CR Grafana, GrafanaDatasource, GrafanaDashboard, GrafanaFolder, GrafanaContactPoint, GrafanaAlertRuleGroup, ... (apps/monitoring и namespace приложений).
 nodeSelector: {role: home}
 tolerations: [{key: home, operator: Exists}]

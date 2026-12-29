@@ -1,4 +1,4 @@
-# helm upgrade --install vm-operator victoria-metrics-operator --namespace monitoring --repo https://victoriametrics.github.io/helm-charts/ --version $VM_OPERATOR_VERSION -f values.yaml
+# Значения чарта victoria-metrics-operator (ставит install.sh этой папки).
 # Оператор VictoriaMetrics: CR VMSingle/VMAgent/VMNodeScrape/... (apps/monitoring). Весь мониторинг живёт на ноде nas (role=home).
 nodeSelector: {role: home}
 tolerations: [{key: home, operator: Exists}]

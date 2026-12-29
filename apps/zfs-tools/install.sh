@@ -1,6 +1,6 @@
 #!/bin/bash
 # Утилиты ZFS для tank на домашнем NAS (нода `nas`, role=home): toolbox, еженедельные снимки, плановый scrub. Нужны: нода nas Ready с расширением siderolabs/zfs (версия = ZFS_EXT_VERSION).
-# Нужны CRD ServiceMonitor (operators/prometheus-crds) для экспортёра метрик. Идемпотентно. Прод: LAB=0 ./apps/zfs-tools/install.sh ; проверка: LAB=0 DRY=1 … (на первой установке namespace ещё нет — namespaced-объекты в DRY дадут NotFound, это нормально).
+# Нужны CRD ServiceMonitor (operators/prometheus-crds) для экспортёра метрик. Идемпотентно. Запуск: ./apps/zfs-tools/install.sh ; проверка: DRY=1 … (на первой установке namespace ещё нет — namespaced-объекты в DRY дадут NotFound, это нормально).
 HERE="$(cd "$(dirname "$0")" && pwd)"; . "$HERE/../../lib/common.sh"
 step "namespace zfs-tools"
 ensure_ns zfs-tools pod-security.kubernetes.io/enforce=privileged     # privileged-поды (/dev/zfs, SMART)

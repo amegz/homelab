@@ -19,5 +19,5 @@ case "$sub" in
     if [ "$names" -ge 1 ] && [ "$bad" = 0 ]; then exec "$ZFS_BIN/zfs" destroy "$@"; fi
     echo "zfs destroy: разрешено только удаление снимков (<датасет>@<имя>), без -R" >&2; exit 126 ;;
 esac
-echo "zfs $sub: заблокировано предохранителем (tank — личный архив). Разрешено: list get diff holds snapshot, destroy снимка. Разблокировка на вызов: ZFS_UNLOCK=yes zfs …" >&2
+echo "zfs $sub: заблокировано предохранителем (tank — ценные данные). Разрешено: list get diff holds snapshot, destroy снимка. Разблокировка на вызов: ZFS_UNLOCK=yes zfs …" >&2
 exit 126

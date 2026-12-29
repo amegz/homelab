@@ -1,6 +1,6 @@
 #!/bin/bash
 # Syncthing на домашнем NAS (нода nas): синхронизация папок tank с телефонами/ноутбуками; GUI за oauth2-proxy (GitLab).
-# Нужны: нода nas Ready с tank; apps/kubevirt-manager (OAuth-секрет GitLab). Порядок: ns -> секрет OIDC -> идентичность (Secret из git) -> ConfigMap config.xml -> Syncthing -> [DNS есть?] сертификат + листенер + oauth2-proxy + маршрут.
+# Нужны: нода nas Ready с tank; apps/kubevirt-manager (OAuth-секрет GitLab). Порядок: ns -> секрет OIDC -> идентичность (Secret из identity.yaml) -> ConfigMap config.xml -> Syncthing -> [DNS есть?] сертификат + листенер + oauth2-proxy + маршрут.
 # Перед веб-частью владелец делает: DNS $SYNCTHING_FQDN (CNAME на home.example.com) и в OAuth-приложении GitLab redirect URI https://$SYNCTHING_FQDN/oauth2/callback.
 # Без DNS ставится всё, кроме GUI-маршрута: синхронизация (hostPort 22000) уже работает; повторный запуск добавит остальное. На роутере нужен проброс 22000 tcp+udp (IPv4) / разрешение IPv6 на nas.
 HERE="$(cd "$(dirname "$0")" && pwd)"; . "$HERE/../../lib/common.sh"; . "$ROOT/lib/sso.sh"

@@ -1,12 +1,12 @@
 # Plex Media Server на домашней ноде `nas` (role=home, taint home:NoSchedule). ШАБЛОН: рендер lib/common.sh (cluster.env).
-# Сеть: обычный под (pod-сеть Cilium), НЕ hostNetwork. LAN-клиенты ходят на ноду через hostPort 24400: http://192.0.2.10:24400/web; снаружи — https://plex.example.com через Gateway (routes.yaml), порт 32400 наружу не нужен. hostNetwork убран 31.10: Envoy на той же ноде не мог отдавать тела >1,4 КБ из hostNetwork-бэкенда (см. cilium/cilium#49739); DLNA у Plex выключен, GDM-обнаружение в LAN не нужно (клиенты находят сервер через plex.tv).
-# Медиа = пул tank, смонтированный Talos в /var/mnt/tank: монтируем ТОЛЬКО НА ЧТЕНИЕ как /tank (те же пути, что были у прежнего Plex: /tank/Video/Films ...).
+# Сеть: обычный под (pod-сеть Cilium), НЕ hostNetwork. LAN-клиенты ходят на ноду через hostPort 24400: http://192.0.2.10:24400/web; снаружи — https://plex.example.com через Gateway (routes.yaml), порт 32400 наружу не нужен. hostNetwork не используется: Envoy на той же ноде не отдаёт тела >1,4 КБ из hostNetwork-бэкенда (см. cilium/cilium#49739); DLNA у Plex выключен, GDM-обнаружение в LAN не нужно (клиенты находят сервер через plex.tv).
+# Медиа = пул tank, смонтированный Talos в /var/mnt/tank: монтируем ТОЛЬКО НА ЧТЕНИЕ как /tank (/tank/Video/Films, /tank/Music …).
 #   Запись Plex'у в архив не нужна; удалять файлы из интерфейса Plex нельзя (так и задумано).
 # Защита от «пула нет»: hostPath type Directory (каталога /var/mnt/tank без пула нет вообще -> под не стартует) + initContainer проверяет, что медиатека на месте
 #   (иначе Plex увидел бы пустую библиотеку и «убрал в корзину» метаданные).
 # Конфиг/БД Plex — на NVMe ноды (/var/lib/plex-config), НЕ на tank. Транскод-кэш — emptyDir на NVMe.
 # Железный транскодинг: UHD 730 (расширение siderolabs/i915), /dev/dri в поде, нужен Plex Pass.
-# TLS: снаружи его терминирует Gateway (сертификат plex.example.com — kube/gateway/gateway.yaml); на :32400 Plex отдаёт свой сертификат plex.direct, собственного p12 у него больше нет.
+# TLS: снаружи его терминирует Gateway (сертификат plex.example.com — kube/gateway/gateway.yaml); на :32400 Plex отдаёт свой сертификат plex.direct, собственного p12 у него нет.
 apiVersion: v1
 kind: ConfigMap
 metadata: {name: plex-env, namespace: plex}
@@ -17,8 +17,8 @@ data:
   PLEX_GID: "1000"
   CHANGE_CONFIG_DIR_OWNERSHIP: "true"
 ---
-# Настройки сервера из git: ключ = атрибут <Preferences> в Preferences.xml, значение = его значение. initContainer `prefs` накладывает их при КАЖДОМ старте
-# (правка того же ключа в интерфейсе после рестарта откатывается к git). Чистый редеплой (пустой /config) воспроизводит конфиг целиком: эти настройки +
+# Настройки сервера из репозитория: ключ = атрибут <Preferences> в Preferences.xml, значение = его значение. initContainer `prefs` накладывает их при КАЖДОМ старте
+# (правка того же ключа в интерфейсе после рестарта откатывается). Чистый редеплой (пустой /config) воспроизводит конфиг целиком: эти настройки +
 # идентичность сервера из Secret plex-identity (apps/plex/save-identity.sh) + customConnections из plex-env. Не здесь: версии/pubsub/UUID сертификата — их пишет сам Plex;
 # библиотеки и история — в базе (Databases/), не в конфиге. ПУСТОЕ значение = удалить атрибут из Preferences.xml.
 # Чтобы менять настройку в интерфейсе и не терять её: сначала поправить значение здесь. ConfigMap подхватывается только на старте: `kubectl -n plex rollout restart deploy/plex`.
@@ -36,7 +36,7 @@ data:
   secureConnections: "1"                                              # «Предпочитать защищённые соединения»
   PublishServerOnPlexOnlineKey: "1"                                   # «Удалённый доступ» включён (публикация в plex.tv)
   DlnaEnabled: "0"
-  # --- вкусовые настройки (взяты из рабочего Preferences.xml 31.10.2026)
+  # --- вкусовые настройки
   FriendlyName: "Homelab Plex"                                          # имя сервера в клиентах; без него Plex берёт hostname пода (plex-<hash>), он меняется при пересоздании
   AcceptedEULA: "1"
   LanguageInCloud: "1"
@@ -53,7 +53,7 @@ data:
   TranscoderQuality: "2"
   TranscoderThrottleBuffer: "120"
   TranscoderH264BackgroundPreset: "medium"
-  TranscoderHEVCEncodingMode: "never"                                 # «Enable HEVC video Encoding»: перекодировать только в H.264 (клиент проектора M10 заявляет hevc, но DASH-HEVC не играет, 31.10)
+  TranscoderHEVCEncodingMode: "never"                                 # «Enable HEVC video Encoding»: перекодировать только в H.264 (часть клиентов заявляет hevc, но DASH-HEVC не играет)
   logDebug: "1"
   LogVerbose: "0"
   LogSynchronous: "0"

@@ -20,7 +20,7 @@ spec:
   parentRefs: [{name: public, namespace: gateway, sectionName: https-mail}]
   hostnames: [mail.example.com]
   rules:
-  # Админка Stalwart живёт на отдельном закрытом адресе mailadmin.example.com (apps/mail/admin-sso.yaml.tmpl: oauth2-proxy + GitLab); здесь, на публичном хосте, /admin ведёт туда.
+  # Админка Stalwart живёт на отдельном закрытом адресе mailadmin.example.com (apps/mail/admin-routes.yaml.tmpl: oauth2-proxy + GitLab); здесь, на публичном хосте, /admin ведёт туда.
   # Остальное (JMAP, OAuth, /login, /account) остаётся: к mail.example.com ходят браузеры webmail (Bulwark) и почтовые клиенты.
   - matches: [{path: {type: PathPrefix, value: /admin}}]
     filters:

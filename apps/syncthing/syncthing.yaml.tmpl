@@ -2,8 +2,8 @@
 # Под в pod-сети (как Plex): синхронизация — hostPort 22000 (tcp + udp/QUIC) на ноде, обнаружение в LAN отключено (под не видит широковещание), работают глобальное обнаружение и relay.
 # GUI слушает только внутри кластера (:8384) и открыт ТОЛЬКО oauth2-proxy (CiliumNetworkPolicy ниже); наружу — https://${SYNCTHING_FQDN} через Gateway (routes.yaml.tmpl).
 # tank: монтируем НА ЗАПИСЬ только папки синхронизации, по тем же путям /tank/..., что в config.xml (остальной архив поду не виден). hostPath type Directory: нет пула — нет каталогов — под не стартует.
-# Владелец файлов — uid/gid 1001 (как у всей синхронизируемой части архива и у прежнего пользователя syncthing на Ubuntu).
-# Состояние (config.xml, ключи, БД) — /var/lib/syncthing на NVMe ноды. Чистый редеплой: config.xml из ConfigMap (git) и ключи из Secret syncthing-identity (git) кладёт initContainer seed ТОЛЬКО если файла нет;
+# Владелец файлов — uid/gid 1001 (как у всей синхронизируемой части архива).
+# Состояние (config.xml, ключи, БД) — /var/lib/syncthing на NVMe ноды. Чистый редеплой: config.xml из ConfigMap и ключи из Secret syncthing-identity кладёт initContainer seed ТОЛЬКО если файла нет;
 # БД индекса при этом новая (папки пересканируются, лишних удалений на другие устройства не уйдёт).
 apiVersion: v1
 kind: Service

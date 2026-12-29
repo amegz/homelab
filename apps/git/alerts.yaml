@@ -287,7 +287,7 @@ spec:
       severity: warning
     annotations:
       summary: Redis GitLab занимает более 1 ГиБ памяти
-      description: 'Обычно Redis занимает около 20 МиБ; лимит maxmemory не задан, а память у пода и ноды n3 тесная, поэтому рост до гигабайта — утечка ключей или забитые очереди Sidekiq. Что делать: дашборд «GitLab: Gitaly, Workhorse, Redis, Registry» (ключи, клиенты), `kubectl -n gitlab exec deploy/gitlab -- gitlab-redis-cli info memory`.'
+      description: 'Обычно Redis занимает десятки МиБ; лимит maxmemory не задан, а память пода и ноды ограничена, поэтому рост до гигабайта — утечка ключей или забитые очереди Sidekiq. Что делать: дашборд «GitLab: Gitaly, Workhorse, Redis, Registry» (ключи, клиенты), `kubectl -n gitlab exec deploy/gitlab -- gitlab-redis-cli info memory`.'
     data:
     - refId: A
       datasourceUid: victoriametrics

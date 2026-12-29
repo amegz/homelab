@@ -2,7 +2,7 @@
 # Предпочтение windows.11.virtio (подсказки ОС: hyperv-оптимизации, часы, шина virtio, tablet-ввод) + тип u1.large (2 vCPU / 8 ГиБ; больше — u1.xlarge / u1.2xlarge).
 # vTPM и EFI-переменные постоянные (BitLocker/Windows Hello работают), состояние хранится в PVC на nas-local. Для другой Windows поменять preference: windows.10.virtio, windows.2k22.virtio, windows.2k25.virtio …
 #
-# Установка (образ Windows скачивает владелец: лицензия и ISO не мои):
+# Установка (ISO Windows и лицензию нужно получить самостоятельно):
 #   1) kubectl apply -f apps/kubevirt/vm-windows.yaml          # ВМка остановлена (Halted), создаются диск 80 ГиБ и пустой DataVolume win11-iso под ISO
 #   2) kubectl -n cdi port-forward svc/cdi-uploadproxy 18443:443 &
 #      virtctl image-upload dv win11-iso -n vms --no-create --image-path=/путь/Win11.iso --uploadproxy-url=https://127.0.0.1:18443 --insecure

@@ -94,7 +94,7 @@ spec:
         readinessProbe: {httpGet: {path: /ping, port: 3003}, periodSeconds: 30, timeoutSeconds: 5}
         resources:
           requests: {cpu: 250m, memory: 1Gi}
-          limits: {memory: 12Gi}         # OpenVINO ест больше памяти, чем CPU-вариант; 06.11 поднято с 8 ГиБ про запас (нода 62 ГиБ, общая с Plex и ВМками)
+          limits: {memory: 12Gi}         # OpenVINO ест больше памяти, чем CPU-вариант (нода общая с Plex и ВМками)
       volumes:
       - {name: dri, hostPath: {path: /dev/dri, type: Directory}}     # Intel UHD 730 (драйвер i915 из расширения siderolabs/i915), как у Plex
       - {name: ml-cache, hostPath: {path: /var/lib/immich/ml-cache, type: DirectoryOrCreate}}   # отдельный hostPath-том (как у Syncthing), НЕ subPath: через subPath каталог оказывался на overlay и принадлежал root
@@ -141,7 +141,7 @@ spec:
         - {name: REDIS_HOSTNAME, value: valkey}
         - {name: IMMICH_MACHINE_LEARNING_URL, value: "http://immich-ml:3003"}
         - {name: TZ, value: Etc/UTC}
-        - {name: IMMICH_TELEMETRY_INCLUDE, value: all}   # метрики Prometheus: API :8081, фоновые задания :8082 (podscrape.yaml)
+        - {name: IMMICH_TELEMETRY_INCLUDE, value: all}   # метрики Prometheus: API :8081, фоновые задания :8082 (ServiceMonitor ниже)
         ports:
         - {name: http, containerPort: 2283}
         - {name: m-api, containerPort: 8081}
@@ -154,16 +154,15 @@ spec:
         readinessProbe: {httpGet: {path: /api/server/ping, port: 2283}, periodSeconds: 20, timeoutSeconds: 5}
         resources:
           requests: {cpu: 300m, memory: 2Gi}
-          limits: {memory: 16Gi}         # 06.11: при 6 ГиБ сервер убивал OOM во время массовой загрузки (миниатюры, видео, 46 тыс. файлов); нода nas 62 ГиБ, занято ~30%
+          limits: {memory: 16Gi}         # запас под массовую загрузку (миниатюры, видео): при нехватке памяти сервер убивает OOM
       volumes:
       - {name: thumbs, hostPath: {path: /var/lib/immich/thumbs, type: DirectoryOrCreate}}
       - {name: storage, hostPath: {path: /var/mnt/tank/immich/storage, type: Directory}}
 ---
 # Метрики сервера Immich (HTTP API :8081, фоновые задания :8082) -> VictoriaMetrics (apps/monitoring). Нужны CRD ServiceMonitor (operators/prometheus-crds).
 # Включает IMMICH_TELEMETRY_INCLUDE=all в Deployment выше. Очередей и счётчиков библиотеки Immich сам не отдаёт.
-# С v3.4.1 экспортёр слушает ТОЛЬКО IPv4 (в коде жёстко host '0.0.0.0', PR #33203; до этого — '::', обе семьи), а PodMonitor ходит по первому адресу пода (IPv6),
-# поэтому собираем через одностековый IPv4-Service (как gitlab-metrics-v4 в apps/git/podmonitor.yaml): адреса endpoints — IPv4 пода.
-# Метка job переписана на прежнюю «immich/immich-server» — на неё завязаны дашборд и алерты (dashboards.py). Прежний PodMonitor immich-server удалён.
+# Экспортёр Immich слушает ТОЛЬКО IPv4, а PodMonitor ходит по первому адресу пода (IPv6), поэтому собираем через одностековый IPv4-Service
+# (как gitlab-metrics-v4 в apps/git/podmonitor.yaml). Метка job задана как «immich/immich-server» — на неё завязаны дашборд и алерты (dashboards.py).
 apiVersion: v1
 kind: Service
 metadata: {name: immich-metrics-v4, namespace: immich, labels: {app: immich-metrics-v4}}

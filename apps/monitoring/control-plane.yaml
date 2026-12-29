@@ -1,5 +1,5 @@
 # Цели control plane на localhost ноды m (их берёт VMAgent cp с hostNetwork, см. vm.yaml.tmpl). Порты на Talos по умолчанию слушают только 127.0.0.1.
-# etcd: метрики по http на 2381 — НО на Talos порт по умолчанию выключен: нужен cluster.etcd.extraArgs.listen-metrics-urls=http://127.0.0.1:2381 (talos/controlplane-etcd-metrics.yaml, применяет владелец, рестарт etcd); до этого etcd здесь down. scheduler/controller-manager/apiserver: https с токеном ServiceAccount агента (права на /metrics выдаёт оператор VM).
+# etcd: метрики по http на 2381; на Talos порт по умолчанию выключен — нужен патч talos/controlplane-etcd-metrics.yaml. scheduler/controller-manager/apiserver: https с токеном ServiceAccount агента (права на /metrics выдаёт оператор VM).
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMStaticScrape
 metadata: {name: etcd, namespace: monitoring-agents, labels: {scrape-agent: control-plane}}

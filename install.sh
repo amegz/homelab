@@ -1,10 +1,10 @@
 #!/bin/bash
 # Установка компонентов кластера. Каждый компонент — свой install.sh в своей папке (запускается и отдельно).
 #   ./install.sh --list                     список компонентов и порядок
-#   LAB=0 ./install.sh                      все компоненты по порядку (прод; LAB=1 — лаба, по умолчанию)
-#   LAB=0 ./install.sh cert-manager cnpg    только перечисленные
-#   LAB=0 ./install.sh --dry-run [...]      проверка на сервере без изменений (кластер уже должен стоять)
-#   ./install.sh talos                      установка Talos на ВМку (PHASE=prepare|install, см. talos/install.sh); в общий порядок не входит
+#   ./install.sh                            все компоненты по порядку
+#   ./install.sh cert-manager cnpg          только перечисленные
+#   ./install.sh --dry-run [...]            проверка на сервере без изменений (кластер уже должен стоять)
+#   ./install.sh talos                      установка Talos (PHASE=prepare|install, см. talos/install.sh); в общий порядок не входит
 # Адреса, версии, e-mail — cluster.env.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
@@ -25,7 +25,7 @@ for a in "$@"; do
   esac
 done
 [ ${#want[@]} -gt 0 ] || want=("${ORDER[@]}")
-echo "цель: $([ "${LAB:-1}" = 1 ] && echo ЛАБА || echo ПРОД)$([ "$DRY" = 1 ] && echo ', режим проверки (dry-run)'), компоненты: ${want[*]}"
+echo "$([ "$DRY" = 1 ] && echo 'режим проверки (dry-run), ')компоненты: ${want[*]}"
 for c in "${want[@]}"; do
   echo "=== $c"; bash "$ROOT/${DIR[$c]}/install.sh"
 done

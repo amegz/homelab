@@ -1,7 +1,6 @@
-# Образ Talos для домашней ноды NAS (nas.example.com): ZFS для пула tank + i915 (микрокод и модуль Intel iGPU UHD 730 для аппаратного транскодинга Plex).
+# Образ Talos для домашней ноды NAS: zfs (пул данных) + i915 (микрокод и модуль Intel iGPU для аппаратного транскодинга Plex).
 # Регистрация:  curl -X POST --data-binary @schematic.yaml https://factory.talos.dev/schematics   ->  NAS_SCHEMATIC_ID в cluster.env
 # Longhorn на этой ноде не используется (taint `home` его не пускает) -> iscsi-tools/util-linux-tools не нужны.
-# i915 добавлен 30.10.2026 через `talosctl upgrade --image` (первая установка шла со схемой только с zfs).
 customization:
   systemExtensions:
     officialExtensions:

@@ -1,9 +1,9 @@
 # Метрики etcd для мониторинга (apps/monitoring/control-plane.yaml, цель etcd 127.0.0.1:2381). На Talos порт метрик etcd по умолчанию ВЫКЛЮЧЕН.
 # Слушаем только loopback: наружу порт не открывается, достаёт его агент cp (VMAgent с hostNetwork на ноде m).
-# ПРИМЕНЯТЬ ВЛАДЕЛЬЦУ, в тихое время: смена аргументов etcd перезапускает etcd, а на единственной control plane это секунды недоступности API (почта и GitLab при этом работают).
-# Сначала проверка:  talosctl -n 2001:db8:2:1::2 -e 2001:db8:2:1::2 patch mc --patch @talos/controlplane-etcd-metrics.yaml --dry-run
-# Применить:         talosctl -n 2001:db8:2:1::2 -e 2001:db8:2:1::2 patch mc --patch @talos/controlplane-etcd-metrics.yaml --mode=auto
-# Образец точечной правки живого конфига (patch mc, а не apply-config). В talos/controlplane.yaml (генерируется) параллельно добавить cluster.etcd.extraArgs, если его перегенерируют.
+# Смена аргументов etcd требует его перезапуска (на единственной control plane — недоступность API); аргументы подхватываются при перезагрузке ноды.
+# Проверка:   talosctl -n 2001:db8:2:1::2 -e 2001:db8:2:1::2 patch mc --patch @talos/controlplane-etcd-metrics.yaml --dry-run
+# Применить:  talosctl -n 2001:db8:2:1::2 -e 2001:db8:2:1::2 patch mc --patch @talos/controlplane-etcd-metrics.yaml --mode=auto
+# Живой конфиг правится точечно (patch mc), а не apply-config.
 cluster:
   etcd:
     extraArgs:

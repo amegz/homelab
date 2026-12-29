@@ -1,6 +1,6 @@
 # Нода nas: внешнее устройство Cilium — мост br0 (Talos BridgeConfig, talos/worker/nas/20-bridge-patch.yaml). Автоопределение мосты НЕ выбирает
 # (Selected=false) -> без этого hostPort/NodePort по LAN не работают, а агент после рестарта падает: «unable to determine direct routing device».
-# Действует при СТАРТЕ агента на этой ноде. Если мост снят (откат на enp4s0) — удалить этот объект и перезапустить агент на nas.
+# Действует при СТАРТЕ агента на этой ноде. Если мост снят — удалить этот объект и перезапустить агент на nas.
 apiVersion: cilium.io/v2
 kind: CiliumNodeConfig
 metadata:

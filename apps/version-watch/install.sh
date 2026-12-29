@@ -1,7 +1,7 @@
 #!/bin/bash
-# Недельная проверка версий ПО кластера: CronJob на ноде nas находит новые major/minor релизы, Claude Code (Haiku, без инструментов) разбирает changelog, итог — в Telegram.
+# Недельная проверка версий ПО кластера: CronJob на ноде nas находит новые релизы (major/minor/patch), Claude Code (Haiku, без инструментов) разбирает changelog, итог — в Telegram.
 # Нужны: образ cluster-report с python3 (apps/cluster-report/build.sh, тег в CLUSTER_REPORT_IMAGE), установленный apps/cluster-report (из его namespace копируются Secret claude-oauth и registry-pull),
-# Secret monitoring/telegram-bot. Идемпотентно. Прод: LAB=0 ./apps/version-watch/install.sh ; проверка: LAB=0 DRY=1 … (на первой установке namespace ещё нет — namespaced-объекты в DRY дадут NotFound, это нормально).
+# Secret monitoring/telegram-bot. Идемпотентно. Запуск: ./apps/version-watch/install.sh ; проверка: DRY=1 … (на первой установке namespace ещё нет — namespaced-объекты в DRY дадут NotFound, это нормально).
 # ВАЖНО: текущие версии берутся из КОПИИ cluster.env (ConfigMap version-watch-config), поэтому после любого изменения версии в cluster.env запускайте этот установщик заново, иначе отчёт будет сравнивать со старыми версиями.
 HERE="$(cd "$(dirname "$0")" && pwd)"; . "$HERE/../../lib/common.sh"
 

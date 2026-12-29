@@ -1,4 +1,4 @@
-# Control plane `m` (он же рабочая нода под почту, taint role=mail), Cilium вместо kube-proxy. Воркеры (n2 и др.) — talos/worker/.
+# Control plane `m` (он же рабочая нода под почту, taint role=mail), Cilium вместо kube-proxy. Воркеры — talos/worker/.
 machine:
   certSANs:                       # Talos API (apid); адреса ноды Talos добавляет в сертификат сам
     - kube.example.com
@@ -10,8 +10,8 @@ certExtraSANs:                    # адреса ноды Talos добавляе
   - kube.example.com
   - m.example.com
 extraArgs:
-  # Диск ВМки делит гипервизор с чужой нагрузкой: etcd периодически отвечает 0.1-3 с, и проверка etcd в apiserver
-  # (по умолчанию таймаут 2 с) отдавала 500 на /livez и /readyz. Таймаут пробы kubelet — 15 с, поэтому 10 с безопасно.
+  # Диск ВМки на общем гипервизоре: etcd периодически отвечает 0.1-3 с, и проверка etcd в apiserver
+  # (по умолчанию таймаут 2 с) отдаёт 500 на /livez и /readyz. Таймаут пробы kubelet — 15 с, поэтому 10 с безопасно.
   etcd-healthcheck-timeout: 10s
   etcd-readycheck-timeout: 10s
 ---

@@ -30,12 +30,12 @@ kubectl apply "${KDRY[@]}" -f "$HERE/scrape.yaml" -f "$HERE/control-plane.yaml" 
 kubectl apply "${KDRY[@]}" -f "$HERE/probes.yaml" >/dev/null     # проверки доступности (blackbox)
 [ "$DRY" = 1 ] || { kubectl -n monitoring wait vmsingle/vm --for=jsonpath='{.status.updateStatus}'=operational --timeout=300s; kubectl -n monitoring wait vmagent/agent --for=jsonpath='{.status.updateStatus}'=operational --timeout=300s; }   # оператор создаёт Deployment/DaemonSet асинхронно: ждём статус CR, а не сами объекты
 sso_secret monitoring
-# создайте telegram-bot.yaml из telegram-bot.example.yaml
-[ -f "$HERE/telegram-bot.yaml" ] && kubectl apply "${KDRY[@]}" -f "$HERE/telegram-bot.yaml" >/dev/null     # токен бота для алертов (секрет в git осознанно)
+# telegram-bot.yaml создаётся из telegram-bot.example.yaml (секрет, не публиковать)
+[ -f "$HERE/telegram-bot.yaml" ] && kubectl apply "${KDRY[@]}" -f "$HERE/telegram-bot.yaml" >/dev/null     # токен бота для алертов
 step "Grafana $GRAFANA_VERSION (grafana-operator): CR Grafana, источник данных VictoriaMetrics"
 kubectl apply "${KDRY[@]}" -f "$(render "$HERE/grafana.yaml.tmpl")" >/dev/null
 [ "$DRY" = 1 ] || kubectl -n monitoring wait grafana/grafana --for=jsonpath='{.status.stage}'=complete --timeout=300s
-step "алерты в Telegram: contact point и корневая политика (правил пока нет)"
+step "алерты в Telegram: contact point и корневая политика"
 kubectl apply "${KDRY[@]}" -f "$HERE/alerting.yaml" >/dev/null
 if [ -z "$(dig +short @1.1.1.1 "$GRAFANA_FQDN" 2>/dev/null)" ]; then
   echo "DNS $GRAFANA_FQDN не резолвится (нужен CNAME на home.example.com): сертификат, листенер и маршрут пропущены. Повторить после DNS."

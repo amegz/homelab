@@ -1,6 +1,6 @@
 #!/bin/bash
-# GitLab на ноде role=git. Нужны: longhorn, gateway (слушатели https-git/https-registry), cilium (пул git), нода n2 с меткой/taint role=git.
-#   RESTORE и перенос данных — отдельно, вручную: вручную.   Сертификат git.example.com: certificate-git.yaml (после переключения DNS).
+# GitLab на ноде role=git. Нужны: longhorn, gateway (слушатели https-git/https-registry), cilium (пул git), нода с меткой/taint role=git.
+#   Сертификат git.example.com: kubectl apply -f apps/git/certificate-git.yaml (когда DNS указывает на ноду role=git).
 HERE="$(cd "$(dirname "$0")" && pwd)"; . "$HERE/../../lib/common.sh"
 step "namespace gitlab"
 ensure_ns gitlab pod-security.kubernetes.io/enforce=privileged     # Omnibus запускается от root, нужен sshd/chown

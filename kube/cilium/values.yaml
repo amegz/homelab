@@ -1,4 +1,4 @@
-#  helm upgrade --install cilium cilium --namespace kube-system --repo https://helm.cilium.io/ --version 1.20.4 -f cilium.yaml
+# Значения чарта Cilium (ставит kube/cilium/install.sh, версия CILIUM_VERSION).
 ipam:
   mode: kubernetes
 cni:
@@ -35,7 +35,7 @@ k8sServicePort: 7445
 routingMode: tunnel
 tunnelProtocol: vxlan
 underlayProtocol: ipv6    # туннель (vxlan внутри WireGuard) между нодами по IPv6: домашняя нода (NAS) за NAT/CGNAT, входящего IPv4 у неё нет;
-                          # у m и n2 есть глобальный IPv6; смена — на весь кластер (рестарт агентов). Нужны udp/51871 (WG) между нодами и по IPv6
+                          # у m и n3 есть глобальный IPv6; смена — на весь кластер (рестарт агентов). Нужны udp/51871 (WG) между нодами и по IPv6
 encryption:
   enabled: true
   type: wireguard
@@ -47,7 +47,7 @@ ipv6:
 enableIPv6Masquerade: true  # pod ULA fd00:10:244::/56 наружу через v6-адрес ноды
 
 # Метрики для VictoriaMetrics (apps/monitoring): чарт создаёт ServiceMonitor, оператор VM конвертирует их в свои объекты. CRD — operators/prometheus-crds (ставятся ДО Cilium).
-# Метрики агента Cilium читаются при старте агента: после helm upgrade агенты перезапускать по одному (nas — последним.
+# Метрики агента Cilium читаются при старте агента: после helm upgrade агенты перезапускать по одному (nas — последним).
 prometheus:
   enabled: true
   serviceMonitor: {enabled: true, trustCRDsExist: true}
@@ -56,7 +56,7 @@ operator:
   prometheus:
     enabled: true
     serviceMonitor: {enabled: true}
-  replicas: 1               # одна нода
+  replicas: 1               # одной реплики достаточно
   tolerations:              # дефолты чарта + role (агент и envoy и так терпят всё)
     - {key: node-role.kubernetes.io/control-plane, operator: Exists}
     - {key: node-role.kubernetes.io/master, operator: Exists}
@@ -79,8 +79,8 @@ hubble:                     # доступ: kubectl -n kube-system port-forward 
 
 pmtuDiscovery:
   enabled: true
-# один белый IP: Gateway API с Envoy на hostNetwork (80/443 прямо на ноде), LB-IP (bgp/l2) не нужен
-# CRD: https://raw.githubusercontent.com/kubernetes-sigs/gateway-api/v1.6.3/config/crd/standard/gateway.networking.k8s.io_{gatewayclasses,gateways,httproutes,referencegrants,grpcroutes,backendtlspolicies,tlsroutes}.yaml
+# один белый IP на ноду: Gateway API с Envoy на hostNetwork (80/443 прямо на ноде), LB-IP (bgp/l2) не нужен
+# CRD Gateway API ставятся отдельно: kube/gateway-api
 gatewayAPI:
   enabled: true
   hostNetwork:

@@ -1,5 +1,5 @@
 # GitLab EE (Omnibus в одном контейнере) на ноде role=git. ШАБЛОН: рендер lib/common.sh (cluster.env).
-# Версия и редакция образа = версия источника бэкапа (иначе gitlab-backup restore откажется). Конфиг — GITLAB_OMNIBUS_CONFIG (читается при каждом старте).
+# Конфиг — GITLAB_OMNIBUS_CONFIG (читается при каждом старте). Версия образа — GITLAB_VERSION (cluster.env).
 # TLS терминирует Gateway (Envoy), внутри — HTTP. SSH git на 22 — LoadBalancer с IP ноды (ниже).
 # Состояние: три тома Longhorn (strict-local, 1 реплика, на ноде пода): /var/opt/gitlab (данные, реестр), /etc/gitlab (секреты, SSH host keys), /var/log/gitlab.
 # База данных — отдельный кластер CNPG gitlab-db (postgres.yaml), Redis остаётся встроенным.
@@ -72,11 +72,10 @@ spec:
             nginx['real_ip_trusted_addresses'] = ['10.244.0.0/16', '${NODE_V4}', '${GIT_V4}']
             gitlab_rails['gitlab_shell_ssh_port'] = 22
             # --- режим малой памяти (официальный рецепт GitLab для memory-constrained environments) ---
-            # Нода 8 ГБ, из них ~2.2 ГБ занимают Talos+инфраструктура. Каждый процесс Ruby ~1.4 ГБ, поэтому: puma без воркеров
-            # (один процесс), мало потоков Sidekiq, KAS (агент Kubernetes) не нужен. Для ~10 пользователей этого достаточно.
-            # С 2 воркерами puma контейнер упёрся в лимит и был убит OOM (25.10.2026).
+            # На ноду 8 ГБ приходятся ещё Talos и инфраструктура, а процесс Ruby занимает больше 1 ГБ, поэтому: один воркер Puma,
+            # мало потоков Sidekiq, KAS (агент Kubernetes) не нужен.
             prometheus_monitoring['enable'] = false   # встроенные Prometheus/Alertmanager/gitlab-exporter не нужны (свой мониторинг: apps/monitoring), включаем только лёгкие экспортёры ниже
-            # --- метрики для VictoriaMetrics (PodMonitor: podmonitor.yaml). Слушаем IPv4 (0.0.0.0): значения '::' ломают gitlab.yml (crashloop 01.11) ---
+            # --- метрики для VictoriaMetrics (PodMonitor: podmonitor.yaml). Слушаем IPv4 (0.0.0.0): значения '::' ломают gitlab.yml ---
             puma['exporter_enabled'] = true
             puma['exporter_address'] = '0.0.0.0'
             puma['exporter_port'] = 8083
@@ -91,8 +90,8 @@ spec:
             # 1 worker, а не 0 (single mode): на 19.6 single mode не грузится («Can't reinstall subscriptions. GitlabSchema»):
             # хук on_worker_start выполняется посреди eager load и поток ActionCableSampler подгружает схему второй раз.
             puma['worker_processes'] = 1
-            # Порог Memory Watchdog для Puma (по умолчанию 1500 МиБ): единственный процесс Puma доползал до него за ~10 мин, watchdog его убивал,
-            # рестарт ~2 мин = 502 (26 рестартов за 7 ч). 2000 МиБ: Puma 2000 + Sidekiq ~1420 + Gitaly ~300 + прочее ~300 ~= 4020 МиБ < лимит пода 4608 МиБ.
+            # Порог Memory Watchdog для Puma выше значения по умолчанию (1500 МиБ): иначе watchdog перезапускает единственный процесс, а это 502 на время старта.
+            # Puma 2000 + Sidekiq ~1400 + Gitaly ~300 + прочее ~300 МиБ укладываются в лимит пода.
             puma['per_worker_max_memory_mb'] = 2000
             sidekiq['concurrency'] = 5
             gitlab_kas['enable'] = false
@@ -107,7 +106,7 @@ spec:
             gitlab_rails['db_database'] = 'gitlabhq_production'
             gitlab_rails['db_username'] = 'gitlab'
             gitlab_rails['db_password'] = ENV['GITLAB_DB_PASSWORD']
-            # реестр на файловой системе (данные копируются с источника как есть); metadata-БД "prefer" на новой установке включилась бы сама
+            # реестр на файловой системе; metadata-БД выключена (по умолчанию "prefer" на новой установке включила бы её)
             registry['database'] = { 'enabled' => false }
         lifecycle:
           postStart:                      # клиенты PostgreSQL 18 вместо 17: pg_dump 17 отказывается работать с сервером 18, gitlab-backup при этом
@@ -125,8 +124,8 @@ spec:
         - {name: m-registry, containerPort: 5001}
         resources:
           requests: {cpu: "1", memory: 3Gi}
-          limits: {memory: 4608Mi}              # выше нельзя: нода 8 ГБ, ~2.2 ГБ занимает остальное
-        # liveness нет намеренно: при restore сервисы остановлены вручную, и kubelet не должен перезапускать под
+          limits: {memory: 4608Mi}              # остальное на ноде занимают Talos и инфраструктура
+        # liveness нет намеренно: при обслуживании (бэкап, восстановление) сервисы останавливают вручную, и kubelet не должен перезапускать под
         startupProbe:                     # первый старт = gitlab-ctl reconfigure, несколько минут
           exec: {command: [/opt/gitlab/bin/gitlab-healthcheck, --fail, --max-time, "10"]}
           periodSeconds: 10

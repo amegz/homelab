@@ -3,5 +3,5 @@ kind: HostnameConfig              # auto: stable взаимоисключает�
 $patch: delete
 ---
 apiVersion: v1alpha1
-kind: KubeletConfig               # extraMounts только через legacy machine.kubelet (см. 20-storage.yaml)
+kind: KubeletConfig               # extraMounts только через legacy machine.kubelet (см. config/30-storage.yaml)
 $patch: delete

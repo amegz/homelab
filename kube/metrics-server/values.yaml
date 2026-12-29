@@ -1,5 +1,5 @@
-# helm upgrade --install metrics-server metrics-server --namespace kube-system --repo https://kubernetes-sigs.github.io/metrics-server/ --version $METRICS_SERVER_VERSION -f values.yaml
-# kubelet на Talos отдаёт самоподписанный serving-сертификат; одна нода, метрики берутся с той же ноды -> проверку TLS kubelet отключаем.
+# Значения чарта metrics-server (ставит kube/metrics-server/install.sh).
+# kubelet на Talos отдаёт самоподписанный serving-сертификат; поэтому проверку TLS kubelet отключаем.
 # (Альтернатива: kubelet rotate-server-certificates + kubelet-serving-cert-approver.)
 args:
   - --kubelet-insecure-tls

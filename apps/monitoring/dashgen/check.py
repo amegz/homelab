@@ -2,7 +2,7 @@
 """Проверка дашбордов и правил алертов против живой VictoriaMetrics: каждый запрос должен исполняться без ошибок и (лучше) возвращать данные.
 
 Использование:
-  kubectl -n monitoring port-forward svc/vmsingle-vm <ЛОКАЛЬНЫЙ_ПОРТ>:8429 &      # у каждого агента свой порт!
+  kubectl -n monitoring port-forward svc/vmsingle-vm <ЛОКАЛЬНЫЙ_ПОРТ>:8429 &
   python3 -I check.py --vm http://localhost:<ЛОКАЛЬНЫЙ_ПОРТ> файл1.yaml [файл2.yaml ...]
 
 Что делает: достаёт expr из панелей (targets) и правил (data[].model.expr), подставляет макросы Grafana ($__rate_interval и т.п.),

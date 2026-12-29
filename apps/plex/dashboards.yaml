@@ -589,7 +589,7 @@ spec:
       {
        "type": "timeseries",
        "title": "Транскодирование",
-       "description": "Перекодируемые потоки. Видео-транскод — главный потребитель CPU Plex; HEVC на проекторе M10 всегда уходит в H.264.",
+       "description": "Перекодируемые потоки. Видео-транскод — главный потребитель CPU Plex; HEVC всегда перекодируется в H.264.",
        "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"

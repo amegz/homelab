@@ -79,7 +79,7 @@ spec:
       severity: warning
     annotations:
       summary: На ноде {{ $labels.nodename }} доступно меньше 5% памяти
-      description: MemAvailable ниже 5% уже 15 минут (свопа нет). Посмотреть топ потребителей на дашборде «Поды и namespace», `kubectl top pod -A --sort-by=memory`; при необходимости уменьшить нагрузку или лимиты. На n3 (8 ГБ, GitLab ~4 ГБ) штатно 6–9%, порог 5% стоит чуть ниже (был 10% — алерт висел постоянно, правка 12.11); критический порог — 4%. Настоящее лечение для n3 — сервер на 16 ГБ.
+      description: MemAvailable ниже 5% уже 15 минут (свопа нет). Посмотреть топ потребителей на дашборде «Поды и namespace», `kubectl top pod -A --sort-by=memory`; при необходимости уменьшить нагрузку или лимиты. На n3 (8 ГБ, GitLab ~4 ГБ) штатно 6–9%, порог 5% стоит чуть ниже; критический порог — 4%.
     data:
     - refId: A
       datasourceUid: victoriametrics
@@ -183,7 +183,7 @@ spec:
       severity: warning
     annotations:
       summary: На ноде {{ $labels.nodename }} ядро убило процесс по нехватке памяти (OOM)
-      description: 'За последние 15 минут было OOM-убийство. Найти жертву: `talosctl -n <ip> dmesg | grep -i oom` и `kubectl get pods -A | grep -i oom`; поднять лимиты памяти или убрать виновника. У nas с загрузки уже 34 события — это счётчик, считаем только новые.'
+      description: 'За последние 15 минут было OOM-убийство. Найти жертву: `talosctl -n <ip> dmesg | grep -i oom` и `kubectl get pods -A | grep -i oom`; поднять лимиты памяти или убрать виновника. Это счётчик, считаются только новые события.'
     data:
     - refId: A
       datasourceUid: victoriametrics

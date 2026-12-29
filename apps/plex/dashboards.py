@@ -53,7 +53,7 @@ d.add(timeseries("Сессии", [(f'sum(plex_sessions_count{{{EXP},state="playi
 d.add(timeseries("Транскодирование", [(f"sum(plex_video_transcode_sessions_count{{{EXP}}})", "видео"),
                                        (f"sum(plex_audio_transcode_sessions_count{{{EXP}}})", "аудио")],
                  unit="none", decimals=0, minv=0,
-                 description="Перекодируемые потоки. Видео-транскод — главный потребитель CPU Plex; HEVC на проекторе M10 всегда уходит в H.264."),
+                 description="Перекодируемые потоки. Видео-транскод — главный потребитель CPU Plex; HEVC всегда перекодируется в H.264."),
       w=12, h=8)
 
 # ------------------------------------------------------------------ Ресурсы (нода nas)

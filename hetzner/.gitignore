@@ -1,4 +1,4 @@
-# Terraform: состояние и секреты — не в git (токен читается из окружения, см. README в main.tf)
+# Terraform: состояние и секреты — не в git (токен читается из окружения: TF_VAR_hcloud_token)
 .terraform/
 terraform.tfstate
 terraform.tfstate.backup

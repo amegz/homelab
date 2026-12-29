@@ -147,10 +147,10 @@ d2.add(stat("VictoriaMetrics", f'up{{{VM}}}', unit="none", mappings=up_down_map(
             description="Хранилище метрик на nas отвечает на скрейп. DOWN — метрики не пишутся; алерт «VictoriaMetrics недоступна».", graph=False),
        w=4, h=4)
 d2.add(stat("Приём, сэмплов/с", f'sum(rate(vm_rows_inserted_total{{{VM}}}[$__rate_interval]))', unit="ops", decimals=0,
-            description="Скорость записи точек в хранилище (сейчас около 9 тыс./с от двух сборщиков). Резкий спад — перестали собираться цели; рост — "
+            description="Скорость записи точек в хранилище (от двух сборщиков). Резкий спад — перестали собираться цели; рост — "
                         "новая нагрузка (проверьте дашборд «Цели сбора»)."), w=4, h=4)
 d2.add(stat("Активные серии", ACTIVE, unit="short", decimals=0,
-            description="Сколько временных рядов получало данные за последний час. Сейчас около 190 тыс.; на 2 ГиБ памяти VM комфортно до ~1 млн. "
+            description="Сколько временных рядов получало данные за последний час. На 2 ГиБ памяти VM комфортно до ~1 млн. "
                         "Жёлтый — выше 600 тыс., красный — выше 1 млн.",
             thresholds=steps((600000, WARN), (1000000, CRIT))), w=4, h=4)
 d2.add(stat("Том заполнен", f'{SIZE} / {BUDGET} * 100', unit="percent", decimals=1,
@@ -251,7 +251,7 @@ d2.add(timeseries("Рестарты операторов (накопительн
                    (f'sum(kube_pod_container_status_restarts_total{{exported_namespace="monitoring",exported_container="grafana-operator"}})', "grafana-operator")],
                   unit="short", decimals=0, legend="list", fill=4,
                   description="Счётчик перезапусков операторов VictoriaMetrics и Grafana с момента создания пода. Ступеньки — рестарты по ошибке "
-                              "«leader election lost»: запрос аренды к apiserver (10.96.0.1 на m) не укладывается в 5 с. Причина — теснота на control plane."),
+                              "«leader election lost»: запрос аренды к apiserver (10.96.0.1 на m) не укладывается в 5 с. Причина — перегрузка control plane."),
        w=8, h=8)
 
 # ======================================================================================= 3. Цели сбора
@@ -286,7 +286,7 @@ d3.add(state_timeline("Целей UP по job", [(f'min by (job) (up{{{JOB}}})',
 d3.row("Нагрузка сбора")
 d3.add(bargauge("Сэмплов за скрейп, топ-10", f'topk(10, sum by (job) (scrape_samples_scraped{{{JOB}}}))', unit="short", decimals=0,
                 legend="{{job}}", minv=0,
-                description="Кто больше всех отдаёт точек за один цикл. Лидер — apiserver (около 87 тыс., 53 тыс. после фильтра); "
+                description="Кто больше всех отдаёт точек за один цикл. Обычно лидер — apiserver; "
                             "новые тяжёлые источники надо резать фильтрами (metricRelabelConfigs)."), w=8, h=9)
 d3.add(bargauge("Время скрейпа, топ-10", f'topk(10, max by (job) (scrape_duration_seconds{{{JOB}}}))', unit="s", decimals=2,
                 legend="{{job}}", minv=0, maxv=10, thresholds=steps((5, WARN), (9, CRIT)),
@@ -361,7 +361,7 @@ rules = [
           summary="TLS-сертификат {{ $labels.instance }} истекает меньше чем через 14 дней",
           description="cert-manager обязан был продлить его за 30 дней до конца, значит продление застряло (DNS-01/HTTP-01, лимиты Let's Encrypt, ошибка солвера). "
                       "Что делать: `kubectl get certificate -A`, `kubectl describe certificate <имя> -n <ns>`, `kubectl get challenges,orders -A`; "
-                      "DNS (DNS-провайдере) правит владелец."),
+                      "DNS правится вручную у провайдера."),
     alert("obs-tls-expiry-crit", "Сертификат истекает",
           '((probe_ssl_earliest_cert_expiry{job="probe-https"} > 0) - time()) / 86400 < 5',
           for_="30m", severity="critical",

@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
-"""Идемпотентная начальная настройка Stalwart 1.x (с 12.11; была под 0.16) через JMAP API (`x:<Object>/get|set`).
-В 1.x: Http.useXForwarded заменён на clientIpSource+forwardedHops, у OAuthClient появились scopes, OidcProvider.requireClientRegistration убран
-(v1 сам отвергает незарегистрированные client_id). После миграции из 0.16 настройки уже в БД — скрипт нужен для чистой установки.
+"""Идемпотентная начальная настройка Stalwart через JMAP API (`x:<Object>/get|set`).
 Запуск (port-forward на 18080 должен работать):
   kubectl -n mail port-forward svc/stalwart 18080:8080 &
   STALWART_CRED=$(kubectl -n mail get secret stalwart-admin -o jsonpath='{.data.recovery-admin}' | base64 -d) python3 -I apps/mail/stalwart-configure.py
 Делает: tracer в консоль, сертификат из /run/secrets/tls (cert-manager), домены, SystemSettings, доп. слушатели 587/143,
 веб за Gateway (clientIpSource), автобан (сроки), AllowedIp (ALLOWED_IPS="a,b"), OAuth-клиент Bulwark (с scopes).
-Ящики и пароли здесь НЕ создаются (см. отдельный скрипт миграции)."""
+Ящики и пароли здесь НЕ создаются (это делается в админке)."""
 import base64, json, os, sys, urllib.request
 
 URL = os.environ.get("STALWART_URL", "http://127.0.0.1:18080/jmap")
@@ -74,7 +72,7 @@ call([["x:SystemSettings/set", {"update": {"singleton": {
     "defaultHostname": HOST, "defaultDomainId": have[DOMAINS[0]], "defaultCertificateId": cert_id}}}, "s"]])
 print("system settings: hostname", HOST)
 
-# 5. Слушатели 587 (submission, STARTTLS) и 143 (IMAP, STARTTLS) — для совместимости с клиентами Carbonio
+# 5. Слушатели 587 (submission, STARTTLS) и 143 (IMAP, STARTTLS) — для клиентов, которым нужен STARTTLS
 names = {l["name"] for l in get("NetworkListener")}
 for name, proto, port in (("submission", "smtp", 587), ("imap", "imap", 143)):
     if name not in names:
@@ -108,11 +106,11 @@ URIS = ["https://m.example.com/%s/auth/callback" % l for l in LOCALES]
 clients = get("OAuthClient")
 if not any(c["clientId"] == "bulwark" for c in clients):
     call([["x:OAuthClient/set", {"create": {"n": {"clientId": "bulwark", "description": "Bulwark Webmail (m.example.com)",
-        "scopes": {"mail": True, "contacts": True, "calendars": True, "files": True},   # 1.x: без scopes клиент получает только вход
+        "scopes": {"mail": True, "contacts": True, "calendars": True, "files": True},   # без scopes клиент получает только вход
         "redirectUris": {u: True for u in URIS}}}}, "o"]])
     print("oauth client: bulwark")
 
-# 9б. Админка за oauth2-proxy на mailadmin.example.com: в 1.x WebUI признаётся «своим» только на хосте публичного URL (mail.example.com), на другом хосте
+# 9б. Админка за oauth2-proxy на mailadmin.example.com: WebUI признаётся «своим» только на хосте публичного URL (mail.example.com), на другом хосте
 #     вход падает с «Client metadata documents are disabled». Лечится клиентом OAuth с URL документа WebUI + scope full (создаёт только суперпользователь)
 #     и запросом full со стороны WebUI (Application.oauthScopes). Документация: stalw.art/docs/management/applications/ (раздел про доверенные хосты).
 ADMIN_CID = "https://mailadmin.example.com/admin/oauth-client.json"
@@ -127,7 +125,7 @@ if FULL not in (webui.get("oauthScopes") or {}):
     call([["x:Application/set", {"update": {webui["id"]: {"oauthScopes": {FULL: True}}}}, "ap"]])
     print("application: oauthScopes += full (WebUI подхватит только после перезапуска Stalwart: kubectl -n mail rollout restart deploy/stalwart; ReloadSettings не хватает)")
 
-# 10. Исходящая доставка: v6ThenV4 (у 2001:db8:2:1::2 есть PTR и ip6 в SPF).
+# 10. Исходящая доставка: v6ThenV4 (для IPv6 ноды нужны PTR и ip6 в SPF).
 #     OUTBOUND_V4_ONLY=1 -> v4Only (если с IPv6 начнутся проблемы с репутацией).
 strategy = "v4Only" if os.environ.get("OUTBOUND_V4_ONLY") == "1" else "v6ThenV4"
 for r in get("MtaRoute"):

@@ -1,10 +1,8 @@
-#  kubectl create ns longhorn-system && kubectl label ns longhorn-system pod-security.kubernetes.io/enforce=privileged
-#  helm upgrade --install longhorn longhorn --namespace longhorn-system --repo https://charts.longhorn.io --version 1.13.0 -f values.yaml
-#  kubectl apply -f storageclass-replicated.yaml
+# Значения чарта Longhorn (ставит kube/longhorn/install.sh, версия LONGHORN_VERSION).
 #
 # Модель: основной класс `longhorn` = ОДНА реплика, строго на ноде пода (strict-local) — для «живых» данных.
 # Реплицированный класс `longhorn-replicated` (storageclass-replicated.yaml) — для холодных данных/«бэкапа».
-# Реплики между странами для живых данных не используем: запись ждёт RTT до удалённой реплики.
+# Реплики между площадками для живых данных не используем: запись ждёт RTT до удалённой реплики.
 defaultSettings:
   defaultDataPath: /var/mnt/longhorn   # user volume "longhorn" на Talos
   defaultReplicaCount: 1
@@ -13,7 +11,7 @@ defaultSettings:
   nodeDrainPolicy: always-allow
   # Системные компоненты (instance-manager, CSI, engine-image) терпят taint role (nodes: role=mail / role=git).
   # ВНИМАНИЕ: defaultSettings применяются только при установке; на живом кластере меняется ресурсом Setting taint-toleration,
-  # и только когда все тома отсоединены (см. README, раздел taints).
+  # и только когда все тома отсоединены.
   taintToleration: "role:NoSchedule"
 persistence:
   defaultClass: true

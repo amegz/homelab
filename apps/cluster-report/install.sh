@@ -1,7 +1,7 @@
 #!/bin/bash
 # Недельный отчёт о кластере в Telegram: CronJob на ноде nas запускает Claude Code (Haiku, read-only) и шлёт сводку в группу alerts_group.
 # Нужны: образ в реестре (apps/cluster-report/build.sh, PUSH=1), Secret registry-pull (токен read_registry) и claude-oauth (токен подписки) — оба создаются вручную, README, мониторинг (VictoriaMetrics), Secret monitoring/telegram-bot.
-# Идемпотентно. Прод: LAB=0 ./apps/cluster-report/install.sh ; проверка: LAB=0 DRY=1 … (на первой установке namespace ещё нет — namespaced-объекты в DRY дадут NotFound, это нормально).
+# Идемпотентно. Запуск: ./apps/cluster-report/install.sh ; проверка: DRY=1 … (на первой установке namespace ещё нет — namespaced-объекты в DRY дадут NotFound, это нормально).
 HERE="$(cd "$(dirname "$0")" && pwd)"; . "$HERE/../../lib/common.sh"
 step "namespace cluster-report"
 ensure_ns cluster-report

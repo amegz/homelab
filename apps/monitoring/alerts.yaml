@@ -235,7 +235,7 @@ spec:
       severity: warning
     annotations:
       summary: TLS-сертификат {{ $labels.instance }} истекает меньше чем через 14 дней
-      description: 'cert-manager обязан был продлить его за 30 дней до конца, значит продление застряло (DNS-01/HTTP-01, лимиты Let''s Encrypt, ошибка солвера). Что делать: `kubectl get certificate -A`, `kubectl describe certificate <имя> -n <ns>`, `kubectl get challenges,orders -A`; DNS (DNS-провайдере) правит владелец.'
+      description: 'cert-manager обязан был продлить его за 30 дней до конца, значит продление застряло (DNS-01/HTTP-01, лимиты Let''s Encrypt, ошибка солвера). Что делать: `kubectl get certificate -A`, `kubectl describe certificate <имя> -n <ns>`, `kubectl get challenges,orders -A`; DNS правится вручную у провайдера.'
     data:
     - refId: A
       datasourceUid: victoriametrics

@@ -1,9 +1,10 @@
-# kube-apiserver: объявляемый адрес = IPv4 ноды m. По умолчанию Talos подставляет --advertise-address=$(POD_IP), а это status.podIP статического пода = ПЕРВЫЙ адрес из
-# kubelet.nodeIP.validSubnets, т.е. IPv6. Первая подсеть сервисов у нас IPv4 (10.96.0.0/12, kubernetes.default = 10.96.0.1), и Kubernetes 1.37 в Talos v1.14.5 отказывается стартовать:
-#   service IP family "10.96.0.0/12" must match public address family "2001:db8:2:1::2"
-# До 01.11 поды ходили на kubernetes.default -> 203.0.113.10:6443, то есть объявляемым был IPv4. Слушает apiserver по-прежнему на обоих семействах (bind-address 0.0.0.0).
+# kube-apiserver: объявляемый адрес = IPv4 ноды m. По умолчанию Talos подставляет --advertise-address=$(POD_IP), то есть ПЕРВЫЙ адрес из
+# kubelet.nodeIP.validSubnets — IPv6. Первая подсеть сервисов IPv4 (10.96.0.0/12), и начиная с Talos v1.14.5 (Kubernetes 1.37) apiserver не стартует:
+#   service IP family "10.96.0.0/12" must match public address family "..."
+# Слушает apiserver на обоих семействах (bind-address 0.0.0.0).
 # Адрес = NODE_V4 из cluster.env. Применение: talosctl -n 2001:db8:2:1::2 -e 2001:db8:2:1::2 patch mc --patch @talos/controlplane-apiserver-advertise.yaml --mode=no-reboot
-# В Talos 1.14 конфиг разбит на документы: у apiserver свой KubeAPIServerConfig (старый путь .cluster.apiServer с ним конфликтует). Патч сливается с существующим документом.
+# После патча под apiserver может не пересоздаться сам: talosctl service kubelet restart.
+# В Talos 1.14 у apiserver отдельный документ KubeAPIServerConfig (старый путь .cluster.apiServer с ним конфликтует). Патч сливается с этим документом.
 apiVersion: v1alpha1
 kind: KubeAPIServerConfig
 extraArgs:

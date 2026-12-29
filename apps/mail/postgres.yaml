@@ -1,5 +1,5 @@
-# PostgreSQL для Stalwart (метаданные, индексы). Оператор: cnpg/values.yaml.
-# Один инстанс на томе longhorn (20Gi: письма хранятся в PostgreSQL, ~2.4 GB почты в Carbonio) (1 реплика, strict-local). Вторая нода -> instances: 2 + synchronous/async реплика.
+# PostgreSQL для Stalwart (метаданные, индексы). Оператор: operators/cnpg.
+# Один инстанс на томе longhorn (20Gi: письма хранятся в PostgreSQL; 1 реплика тома, strict-local). Вторая нода -> instances: 2 + synchronous/async реплика.
 # Подключение из пода: секрет stalwart-db-app (user/password/host/dbname/uri), сервис stalwart-db-rw.mail.svc:5432.
 
 apiVersion: v1
@@ -28,17 +28,3 @@ spec:
   resources:
     requests: {cpu: 100m, memory: 256Mi}
     limits: {memory: 1Gi}
----
-# БД Stalwart 1.x. На существующем кластере её создал этот объект при миграции 12.11; на новом кластере она уже есть после initdb.
-# databaseReclaimPolicy по умолчанию retain: удаление объекта БД не стирает.
-apiVersion: postgresql.cnpg.io/v1
-kind: Database
-metadata: {name: stalwart-v1, namespace: mail}
-spec:
-  cluster: {name: stalwart-db}
-  name: stalwart_v1
-  owner: stalwart
-  template: template0
-  encoding: UTF8
-  localeCollate: C
-  localeCType: C

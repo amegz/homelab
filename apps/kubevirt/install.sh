@@ -1,6 +1,6 @@
 #!/bin/bash
 # ВМки на домашнем NAS: KubeVirt + CDI + локальные диски (NVMe). Нужны: нода nas Ready (role=home, taint home), /dev/kvm.
-# Всё сидит ТОЛЬКО на ноде nas. Сеть ВМок: режим pod (NAT через Cilium). Мост br-iso/br0 и Multus — следующие шаги.
+# Всё сидит ТОЛЬКО на ноде nas. Сети ВМок: pod (NAT через Cilium), а также isolated и lan через Multus (multus.yaml, мост br0 на ноде).
 HERE="$(cd "$(dirname "$0")" && pwd)"; . "$HERE/../../lib/common.sh"
 KV="https://github.com/kubevirt/kubevirt/releases/download/$KUBEVIRT_VERSION"
 CDI="https://github.com/kubevirt/containerized-data-importer/releases/download/$CDI_VERSION"
@@ -11,7 +11,7 @@ ensure_ns local-path-storage pod-security.kubernetes.io/enforce=privileged    # 
 kubectl apply "${KDRY[@]}" -f "$HERE/local-path.yaml" >/dev/null
 
 step "KubeVirt $KUBEVIRT_VERSION: operator (1 реплика, на ноде nas вместо control-plane)"
-# с 1.10 CRD kubevirts больше 256 КиБ и не влезает в аннотацию client-side apply — только server-side
+# CRD kubevirts больше 256 КиБ и не влезает в аннотацию client-side apply — только server-side
 kubectl apply --server-side --force-conflicts "${KDRY[@]}" -f "$KV/kubevirt-operator.yaml" >/dev/null
 if [ "$DRY" != 1 ]; then
   kubectl -n kubevirt patch deploy virt-operator -p "$HOME_PLACE" >/dev/null
@@ -39,4 +39,4 @@ kubectl apply "${KDRY[@]}" -f "$HERE/vm-placement.yaml" >/dev/null
 step "namespace vms и сети для ВМок (isolated: br-iso без uplink; lan: br0) — нужны Multus (multus.yaml) и мост br0 на ноде"
 kubectl apply "${KDRY[@]}" -f "$HERE/ns-vms.yaml" -f "$HERE/nad-isolated.yaml" -f "$HERE/nad-lan.yaml" >/dev/null 2>&1 || echo "   (сети: нужен Multus — см. README)"
 kubectl apply "${KDRY[@]}" -f "$HERE/servicemonitor.yaml" >/dev/null   # метрики для VictoriaMetrics (нужны CRD из operators/prometheus-crds)
-step "готово: kubectl -n kubevirt get pods -o wide ; тестовая ВМка — apps/kubevirt/vm-test.yaml"
+step "готово: kubectl -n kubevirt get pods -o wide"

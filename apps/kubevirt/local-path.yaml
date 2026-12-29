@@ -121,7 +121,7 @@ spec:
               port: health
             initialDelaySeconds: 5
             periodSeconds: 5
-            timeoutSeconds: 5      # /ready ходит в apiserver; при 1 с (по умолчанию) на тесной `m` проба мигала ~1,5 раза в минуту
+            timeoutSeconds: 5      # /ready ходит в apiserver, поэтому таймаут больше стандартной секунды
           volumeMounts:
             - name: config-volume
               mountPath: /etc/config/

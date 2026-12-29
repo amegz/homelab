@@ -24,7 +24,7 @@ spec:
       severity: warning
     annotations:
       summary: 'Immich: контейнер {{ $labels.exported_container }} занял больше 92% лимита памяти'
-      description: Скорее всего, массовая обработка (миниатюры, видео, OCR). Если держится долго или были OOM — поднять limits в apps/immich/immich.yaml.tmpl (сейчас сервер 16 ГиБ, ML 12 ГиБ; на nas 62 ГиБ, делит с Plex и ВМками) и повторить установщик.
+      description: Скорее всего, массовая обработка (миниатюры, видео, OCR). Если держится долго или были OOM — поднять limits в apps/immich/immich.yaml.tmpl (нода nas общая с Plex и ВМками) и повторить установщик.
     data:
     - refId: A
       datasourceUid: victoriametrics

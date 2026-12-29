@@ -1,5 +1,5 @@
 # Установка на диск и сеть ноды m.example.com.
-# e187c9b90f773cd8c84e5a3265c5554ee787b2fe67b508d9f955e90e7ae8c96c получить: curl -X POST --data-binary @schematic.yaml https://factory.talos.dev/schematics
+# SCHEMATIC_ID получить: curl -X POST --data-binary @schematic.yaml https://factory.talos.dev/schematics
 apiVersion: v1alpha1
 kind: UnattendedInstallConfig
 installer:
@@ -7,7 +7,7 @@ installer:
 provisioning:
   diskSelector:
     match: disk.dev_path == "/dev/vda"
-  wipe: true                      # на диске сейчас Ubuntu
+  wipe: true                      # диск размечается заново
 ---
 # имя интерфейса у Talos может быть любым (eth0/ens3/enp0s3), поэтому выбираем по MAC
 apiVersion: v1alpha1
@@ -48,7 +48,7 @@ ntp:
     - pool.ntp.org
   useNTS: false
 ---
-# IPv6 первым в адресах ноды (единообразно с остальными: INTERNAL-IP в kubectl, основное семейство подов v6). Мерж с KubeNodeConfig из 10-cluster.yaml.
+# IPv6 первым в адресах ноды (единообразно на всех нодах: INTERNAL-IP в kubectl, основное семейство подов v6). Мерж с KubeNodeConfig из 10-cluster.yaml.
 apiVersion: v1alpha1
 kind: KubeNodeConfig
 nodeIP:

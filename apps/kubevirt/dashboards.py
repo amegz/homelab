@@ -75,7 +75,7 @@ def overview():
         ("sum(kubevirt_vmi_migrations_in_pending_phase)", "ожидание"),
         ("sum(kubevirt_vmi_migrations_in_running_phase)", "идут"),
         ("sum(kubevirt_vmi_migrations_in_unset_phase)", "без фазы"),
-    ], unit="none", decimals=0, description="Миграции ВМок по фазам. Нод для живой миграции одна (nas), диски RWO — ВМки сейчас "
+    ], unit="none", decimals=0, description="Миграции ВМок по фазам. Нода для ВМок одна (nas), диски RWO — ВМки "
                                               "мигрировать некуда, ожидаем нули. Зависшие pending/running — проблема."),
           w=12, h=7)
 
@@ -88,13 +88,13 @@ def overview():
     d.add(timeseries("Повторы обработки, /мин", [
         (f"sum by (container)(rate(kubevirt_workqueue_retries_total[{RI}]))*60", "{{container}}")],
         unit="short", decimals=1, colors=False, legend="table",
-        description="Сколько раз в минуту контроллер повторяет обработку после ошибки/«ещё не готово». У virt-operator сейчас сотни в минуту: "
+        description="Сколько раз в минуту контроллер повторяет обработку после ошибки/«ещё не готово». У virt-operator бывают сотни в минуту: "
                     "он без конца пересоздаёт instancetypes/preferences (автодеплой выключен). Норма — единицы."),
         w=8, h=7)
     d.add(timeseries("Ожидание в очереди, p95", [
         (f"histogram_quantile(0.95, sum by (le,container)(rate(kubevirt_workqueue_queue_duration_seconds_bucket[{RI}])))", "{{container}}")],
         unit="s", colors=False, legend="table",
-        description="95-й перцентиль времени, которое ключ ждёт в очереди до обработки. Рост — контроллер перегружен (m тесный по CPU)."),
+        description="95-й перцентиль времени, которое ключ ждёт в очереди до обработки. Рост — контроллер перегружен (или не хватает CPU)."),
         w=8, h=7)
     d.add(timeseries("Запросы к API-серверу по кодам", [
         (f'sum by (code)(rate(kubevirt_rest_client_requests_total[{RI}]))', "{{code}}")],

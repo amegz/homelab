@@ -2,9 +2,9 @@
 """Генератор дашбордов и алертов Grafana для GitLab (нода n3). Пишет dashboards.yaml и alerts.yaml рядом.
 Запуск: python3 -I apps/git/dashboards.py   (правила оформления — apps/monitoring/dashgen/README.md)
 
-Метрики GitLab собирает apps/git/podmonitor.yaml (с 04.11): puma/sidekiq (job gitlab-metrics-v4, метка component), gitaly, workhorse,
-redis (redis_exporter), registry (job gitlab/gitlab). Встроенные Prometheus/gitlab-exporter/node-exporter Omnibus ВЫКЛЮЧЕНЫ (память n3
-тесная), поэтому нет метрик «размер очереди Sidekiq» (sidekiq_queue_size) и postgres-метрик самого GitLab — очередь оценивается по
+Метрики GitLab собирает apps/git/podmonitor.yaml: puma/sidekiq (job gitlab-metrics-v4, метка component), gitaly, workhorse,
+redis (redis_exporter), registry (job gitlab/gitlab). Встроенные Prometheus/gitlab-exporter/node-exporter Omnibus ВЫКЛЮЧЕНЫ (экономия памяти
+ноды), поэтому нет метрик «размер очереди Sidekiq» (sidekiq_queue_size) и postgres-метрик самого GitLab — очередь оценивается по
 задержке старта задач и разнице «поставлено - выполнено»; PostgreSQL берётся из CloudNativePG (gitlab-db).
 Дашборды: «GitLab: обзор» (git-overview), «GitLab: Rails и Sidekiq» (git-rails), «GitLab: Gitaly, Workhorse, Redis, Registry» (git-services).
 """
@@ -121,7 +121,7 @@ d.add(timeseries("CPU ноды", [(f'100 * (1 - avg(rate(node_cpu_seconds_total{
                  description="Занятость 4 ядер n3 (сам GitLab, Longhorn, Cilium). Устойчиво выше 70% — нехватка CPU, GitLab тормозит."), w=6, h=7)
 d.add(timeseries("Память ноды", [(f'100 * (1 - node_memory_MemAvailable_bytes{{{N3}}} / node_memory_MemTotal_bytes{{{N3}}})', "занято")],
                  unit="percent", decimals=0, minv=0, maxv=100, legend="hidden", thresholds=steps((85, WARN), (95, CRIT)), threshold_line=True,
-                 description="Занятая память n3 (всего 8 ГиБ, из них GitLab до 4,5). Выше 90% — риск вытеснения и OOM на ноде."), w=6, h=7)
+                 description="Занятая память n3 (всего 8 ГиБ, часть — лимит GitLab). Выше 90% — риск вытеснения и OOM на ноде."), w=6, h=7)
 d.add(timeseries("Диски ноды", [(f'100 * (1 - node_filesystem_avail_bytes{{{N3},mountpoint=~"/var|/var/mnt/longhorn"}} '
                                  f'/ node_filesystem_size_bytes{{{N3},mountpoint=~"/var|/var/mnt/longhorn"}})', "{{mountpoint}}")],
                  unit="percent", decimals=0, minv=0, maxv=100, thresholds=steps((80, WARN), (90, CRIT)), threshold_line=True,
@@ -279,8 +279,8 @@ v.add(timeseries("Латентность Registry", [
     description="p95 времени ответа registry (миллисекунды; push больших образов — секунды)."), w=12, h=7)
 
 # =========================================================== Алерты
-# Алертов «память у лимита» и «Puma перегружен» нет намеренно (22.12): на n3 (8 ГБ) это штатное состояние (медиана памяти GitLab
-# 92% лимита), сделать с этим нечего. Настоящий сбой ловят OOM-kill на ноде, рестарты, «под не Ready», пробы и 5xx. Графики остались.
+# Алертов «память у лимита» и «Puma перегружен» нет намеренно: в режиме малой памяти высокое потребление — штатное состояние.
+# Настоящий сбой ловят OOM-kill на ноде, рестарты, «под не Ready», пробы и 5xx.
 rules = [
     alert("git-ssh-down", "GitLab: SSH :22 недоступен",
           f'probe_success{{job="probe-tcp",{SSH}}} == 0', for_="5m", severity="warning",
@@ -314,7 +314,7 @@ rules = [
     alert("git-redis-memory", "GitLab: Redis разросся в памяти",
           'redis_memory_used_bytes{namespace="gitlab"} > 1073741824', for_="15m", severity="warning",
           summary="Redis GitLab занимает более 1 ГиБ памяти",
-          description="Обычно Redis занимает около 20 МиБ; лимит maxmemory не задан, а память у пода и ноды n3 тесная, поэтому рост до гигабайта — "
+          description="Обычно Redis занимает десятки МиБ; лимит maxmemory не задан, а память пода и ноды ограничена, поэтому рост до гигабайта — "
                       "утечка ключей или забитые очереди Sidekiq. Что делать: дашборд «GitLab: Gitaly, Workhorse, Redis, Registry» (ключи, клиенты), "
                       "`kubectl -n gitlab exec deploy/gitlab -- gitlab-redis-cli info memory`."),
     alert("git-sidekiq-latency", "GitLab: большая задержка задач Sidekiq",

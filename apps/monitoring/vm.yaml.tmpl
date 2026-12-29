@@ -1,5 +1,5 @@
 # VictoriaMetrics: хранилище (VMSingle на nas-local) и два сборщика (VMAgent). ШАБЛОН: рендер lib/common.sh (cluster.env). Оператор: operators/victoria-metrics.
-# Всё на nas: если она недоступна, метрики не собираются (риск принят владельцем).
+# Всё на nas: если она недоступна, метрики не собираются (осознанный компромисс).
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMSingle
 metadata: {name: vm, namespace: monitoring}
@@ -19,8 +19,8 @@ spec:
     limits: {memory: 2Gi}
 ---
 # Основной сборщик: один Deployment на nas, собирает ВСЁ в кластере: kubelet/cAdvisor (VMNodeScrape), node-exporter, ServiceMonitor/PodMonitor приложений (оператор конвертирует их).
-# Что собирать, решают объекты в кластере. НЕ DaemonSet: режим daemonSetMode у VMAgent поддерживает только VMPodScrape (проверено на практике и в документации оператора).
-# Трафик nas -> kubelet (10250) и node-exporter (9100, TLS + токен) чужих нод идёт внутри сети кластера: Cilium отправляет его в туннель (`-> overlay ... cilium_vxlan`, VXLAN поверх WireGuard), а не по публичному адресу — проверено cilium-dbg monitor.
+# Что собирать, решают объекты в кластере. НЕ DaemonSet: режим daemonSetMode у VMAgent поддерживает только VMPodScrape.
+# Трафик nas -> kubelet (10250) и node-exporter (9100, TLS + токен) чужих нод идёт внутри сети кластера: Cilium отправляет его в туннель (`-> overlay ... cilium_vxlan`, VXLAN поверх WireGuard), а не по публичному адресу.
 # Firewall нод должен пускать только порты туннеля между нодами (udp/51871, udp/8472), как и для остального кластера.
 # Статические цели control plane (label scrape-agent) основной сборщик пропускает: они на localhost m и их берёт отдельный агент ниже.
 apiVersion: operator.victoriametrics.com/v1beta1
@@ -40,7 +40,7 @@ spec:
   - url: http://vmsingle-vm.monitoring.svc:8429/api/v1/write
   nodeSelector: {role: home}
   tolerations: [{key: home, operator: Exists}]
-  resources:                         # 768Mi убивало по OOM (kubelet+cAdvisor+node-exporter+поды = десятки тысяч серий); на nas 64 ГБ памяти
+  resources:                         # kubelet+cAdvisor+node-exporter+поды = десятки тысяч серий; меньший лимит приводит к OOM
     requests: {cpu: 100m, memory: 512Mi}
     limits: {memory: 2Gi}
 ---
@@ -54,7 +54,7 @@ spec:
   selectAllByDefault: false
   staticScrapeSelector: {matchLabels: {scrape-agent: control-plane}}
   staticScrapeNamespaceSelector: {}
-  scrapeInterval: 60s                # было 30s: скрейп apiserver (~125 тыс. серий) на 2 vCPU `m` усиливал просадки etcd/apiserver и рестарты leader election (02.11)
+  scrapeInterval: 60s                # реже основного агента: скрейп apiserver большой и нагружает control plane
   externalLabels: {cluster: homelab}
   configReloaderExtraArgs: {enableTCP6: "true"}   # config-reloader оператора тоже по умолчанию только IPv4 (пробы 8435 иначе падают)
   extraArgs: {enableTCP6: "true"}                    # IPv6 для приёма и для сбора (адреса нод и подов IPv6)

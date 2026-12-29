@@ -1,14 +1,12 @@
 #!/bin/bash
 # Общие функции установщиков. В начале скрипта компонента:   . "$(dirname "$0")/../../lib/common.sh"
-# Окружение:  LAB=1 (по умолчанию) — лаба, LAB=0 — прод (kubeconfig talos/_out-prod/kubeconfig);
-#             DRY=1 — только проверка на сервере (--dry-run=server), ничего не меняется (имеет смысл на уже установленном кластере).
+# Окружение:  DRY=1 — только проверка на сервере (--dry-run=server), ничего не меняется (имеет смысл на уже установленном кластере).
 # Все адреса и версии — в cluster.env (в корне репозитория).
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 set -a; . "$ROOT/cluster.env"; set +a
-LAB="${LAB:-1}"; DRY="${DRY:-0}"
-if [ "$LAB" = 1 ]; then OUT_NAME="${OUT:-_out}"; else OUT_NAME="${OUT:-_out-prod}"; fi
-OUTDIR="$ROOT/talos/$OUT_NAME"                       # kubeconfig/talosconfig и rendered/ (в git не идёт)
+DRY="${DRY:-0}"
+OUTDIR="$ROOT/talos/_out"                            # kubeconfig/talosconfig и rendered/ (в git не идёт)
 export KUBECONFIG="${KUBECONFIG:-$OUTDIR/kubeconfig}"
 ENV_VARS="$(grep -oE '^[A-Z0-9_]+=' "$ROOT/cluster.env" | tr -d '=' | sed 's/^/$/' | tr '\n' ' ')"
 KDRY=(); [ "$DRY" = 1 ] && KDRY=(--dry-run=server)   # для kubectl apply

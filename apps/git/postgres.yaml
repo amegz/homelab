@@ -1,6 +1,6 @@
 # PostgreSQL для GitLab (CNPG, как у Stalwart): вместо встроенного в Omnibus. Оператор: operators/cnpg.
-# Версия 18 (однородно со stalwart-db). GitLab 19.5 поставляет клиентов 17 и 18; бэкап (pg_dump) к серверу 18 требует клиента 18.
-# Параметры БД как у источника: UTF8, en_US.UTF-8. Расширения создаются заранее (под дамп из GitLab).
+# Версия 18 (как у stalwart-db). GitLab поставляет клиентов 17 и 18; pg_dump к серверу 18 требует клиента 18 (симлинки в postStart, gitlab.yaml.tmpl).
+# Параметры БД: UTF8, en_US.UTF-8. Нужные GitLab расширения создаются при инициализации.
 # Подключение: gitlab-db-rw.gitlab.svc:5432, секрет gitlab-db-app (user=gitlab, password). Основная и CI-БД GitLab живут в одной базе.
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
@@ -14,7 +14,7 @@ spec:
     tolerations: [{key: role, operator: Equal, value: git, effect: NoSchedule}]
   postgresql:
     parameters:
-      max_connections: "300"         # источник: 400; GitLab с 2 puma-воркерами столько не использует
+      max_connections: "300"         # с одним воркером Puma хватает с запасом
       shared_buffers: 256MB
   bootstrap:
     initdb:

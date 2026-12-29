@@ -1,4 +1,4 @@
-# IPv4 по DHCP: добавляется install.sh, когда в файле параметров НЕ задан N_V4 (лаба). Реальный NAS держит адрес статикой (LinkConfig в 10-nas.yaml.tmpl).
+# IPv4 по DHCP: добавляется install.sh, когда в файле параметров не задан N_V4.
 apiVersion: v1alpha1
 kind: DHCPv4Config
 name: net0

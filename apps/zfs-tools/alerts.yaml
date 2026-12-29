@@ -25,7 +25,7 @@ spec:
       severity: critical
     annotations:
       summary: 'ZFS: пул {{ $labels.pool }} не в состоянии ONLINE'
-      description: 'zfs_pool_health != 0: 1=DEGRADED, 2=FAULTED, 3=OFFLINE, 4=UNAVAIL, 5=REMOVED, 6=SUSPENDED. Что делать: `apps/zfs-tools/zt.sh zpool status -v tank` (только чтение) — какой диск потерян; проверить SMART диска (дашборд «Диски (SMART)»), кабель/питание. Не делать zpool replace/clear без решения владельца.'
+      description: 'zfs_pool_health != 0: 1=DEGRADED, 2=FAULTED, 3=OFFLINE, 4=UNAVAIL, 5=REMOVED, 6=SUSPENDED. Что делать: `apps/zfs-tools/zt.sh zpool status -v tank` (только чтение) — какой диск потерян; проверить SMART диска (дашборд «Диски (SMART)»), кабель/питание. Не делать zpool replace/clear без крайней необходимости.'
     data:
     - refId: A
       datasourceUid: victoriametrics
@@ -78,7 +78,7 @@ spec:
     labels:
       severity: warning
     annotations:
-      summary: 'ZFS: в пуле {{ $labels.pool }} владельцу доступно меньше 3 ТиБ'
+      summary: 'ZFS: в пуле {{ $labels.pool }} для записи доступно меньше 3 ТиБ'
       description: 'Для записи в tank доступно меньше 3 ТиБ. Что делать: оценить рост на дашборде «ZFS tank», убрать лишнее (старые снимки).'
     data:
     - refId: A
@@ -130,7 +130,7 @@ spec:
     labels:
       severity: critical
     annotations:
-      summary: 'ZFS: в пуле {{ $labels.pool }} владельцу доступно меньше 1,5 ТиБ'
+      summary: 'ZFS: в пуле {{ $labels.pool }} для записи доступно меньше 1,5 ТиБ'
       description: 'Критично мало места: запись замедляется, возможны ошибки ENOSPC у SFTP/Syncthing. Что делать немедленно: остановить крупные записи, освободить место (снимки, ненужные архивы).'
     data:
     - refId: A
@@ -183,7 +183,7 @@ spec:
       severity: critical
     annotations:
       summary: 'ZFS: пул {{ $labels.pool }} переведён в режим только чтения'
-      description: 'Пул смонтирован read-only (после ошибок, при импорте readonly=on или по решению владельца). SFTP и Syncthing не смогут писать. Что делать: `zt.sh zpool status -v tank`, `zt.sh zpool get readonly tank`; причины — в журнале ядра nas.'
+      description: 'Пул смонтирован read-only (после ошибок, при импорте readonly=on или принудительно). SFTP и Syncthing не смогут писать. Что делать: `zt.sh zpool status -v tank`, `zt.sh zpool get readonly tank`; причины — в журнале ядра nas.'
     data:
     - refId: A
       datasourceUid: victoriametrics
@@ -407,7 +407,7 @@ spec:
       severity: critical
     annotations:
       summary: 'SMART: диск {{ $labels.device }} не прошёл самооценку (FAILED)'
-      description: 'SMART overall-health = FAILED: диск предсказывает отказ. Что делать: `apps/zfs-tools/zt.sh smartctl -a /dev/{{ $labels.device }}`, убедиться, что пул ONLINE и копии важных данных есть, заказать замену (замену делает владелец).'
+      description: 'SMART overall-health = FAILED: диск предсказывает отказ. Что делать: `apps/zfs-tools/zt.sh smartctl -a /dev/{{ $labels.device }}`, убедиться, что пул ONLINE и копии важных данных есть, заказать замену (замена выполняется вручную).'
     data:
     - refId: A
       datasourceUid: victoriametrics

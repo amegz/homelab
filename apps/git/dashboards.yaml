@@ -1743,7 +1743,7 @@ spec:
       {
        "type": "timeseries",
        "title": "Память ноды",
-       "description": "Занятая память n3 (всего 8 ГиБ, из них GitLab до 4,5). Выше 90% — риск вытеснения и OOM на ноде.",
+       "description": "Занятая память n3 (всего 8 ГиБ, часть — лимит GitLab). Выше 90% — риск вытеснения и OOM на ноде.",
        "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"

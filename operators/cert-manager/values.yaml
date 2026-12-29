@@ -1,4 +1,4 @@
-# helm upgrade --install cert-manager cert-manager --namespace cert-manager --create-namespace --repo https://charts.jetstack.io --version $CERT_MANAGER_VERSION -f values.yaml
+# Значения чарта cert-manager (ставит install.sh этой папки).
 crds:
   enabled: true
   keep: true            # helm uninstall не удаляет CRD (и вместе с ними все Certificate)

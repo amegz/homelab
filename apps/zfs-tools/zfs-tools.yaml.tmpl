@@ -1,7 +1,7 @@
 # Утилиты ZFS для пула tank (нода `nas`, role=home). ШАБЛОН: рендер lib/common.sh (cluster.env). Скрипты — ConfigMap zfs-scripts (создаёт install.sh из scripts/).
 # На Talos нет оболочки и нет zpool/zfs в PATH, поэтому утилиты запускаем в поде: образ alpine + образ расширения siderolabs/zfs как image volume (/ext) —
 # бинарники ТОЙ ЖЕ версии, что модуль ядра на ноде (ZFS_EXT_VERSION в cluster.env). Свой образ и реестр не нужны; зависимости (libblkid, libuuid, smartmontools) ставит apk при старте.
-# Под privileged (нужен /dev/zfs и /dev/sd? для SMART). tank монтируется только в toolbox (/tank, на запись — для mc, ); в Job'ах и экспортёре — нет, они ходят через ядро. Namespace — pod-security enforce=privileged (ставит install.sh).
+# Под privileged (нужен /dev/zfs и /dev/sd? для SMART). tank монтируется только в toolbox (/tank, на запись — для mc); в Job'ах и экспортёре — нет, они ходят через ядро. Namespace — pod-security enforce=privileged (ставит install.sh).
 # Предохранители: обёртки zpool/zfs в /scripts (первыми в PATH) пропускают только чтение, scrub, снимки и удаление снимков; остальное — только с ZFS_UNLOCK=yes на один вызов.
 # Использование: apps/zfs-tools/zt.sh zpool status   (поднимает toolbox сам);  apps/zfs-tools/zt.sh down  — погасить.
 apiVersion: apps/v1
@@ -120,7 +120,7 @@ spec:
 # Образ экспортёра («scratch» с одним бинарником /bin/zfs_exporter) подключён как image volume /exp, а запускается он в том же alpine, что и toolbox:
 # zpool/zfs он вызывает по PATH, а там первыми стоят обёртки-предохранители /scripts (только чтение: list/get) -> экспортёр физически не может ничего изменить в пуле.
 # Режим --host-root выключен (на Talos у хоста нет zpool/zfs). Нужны CRD ServiceMonitor (operators/prometheus-crds), иначе ServiceMonitor в install.sh не применится.
-# Чего экспортёр НЕ знает: статус и ошибки scrub, ошибки READ/WRITE/CKSUM по дискам (zpool status). Покрывают health пула (DEGRADED/FAULTED), SMART дисков (smartctl-exporter) и, позже, метрика результата scrub из scripts/scrub.sh.
+# Чего экспортёр НЕ знает: статус и ошибки scrub, ошибки READ/WRITE/CKSUM по дискам (zpool status). Покрывают health пула (DEGRADED/FAULTED), SMART дисков (smartctl-exporter).
 apiVersion: apps/v1
 kind: Deployment
 metadata: {name: zfs-exporter, namespace: zfs-tools, labels: {app: zfs-exporter}}

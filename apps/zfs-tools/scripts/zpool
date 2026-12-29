@@ -1,10 +1,10 @@
 #!/bin/sh
-# Предохранитель перед настоящим zpool. Пул tank — личный архив: upgrade, destroy, replace, add, labelclear, import/export, set и т.п. НЕЛЬЗЯ без решения владельца.
-# Разрешено только чтение и scrub. Разблокировать один вызов: ZFS_UNLOCK=yes zpool …   (решение о zpool upgrade — после scrub, по списку фич
+# Предохранитель перед настоящим zpool. Пул tank — личный архив: upgrade, destroy, replace, add, labelclear, import/export, set и т.п. выполняются только осознанно.
+# Разрешено только чтение и scrub. Разблокировать один вызов: ZFS_UNLOCK=yes zpool …
 . /scripts/env.sh
 if [ "$ZFS_UNLOCK" = yes ]; then exec "$ZFS_BIN/zpool" "$@"; fi
 case "$1" in
   ""|status|list|ls|get|iostat|history|events|version|wait|scrub|help|-h|--help|-V) exec "$ZFS_BIN/zpool" "$@" ;;
 esac
-echo "zpool $1: заблокировано предохранителем (tank — личный архив). Разрешено: status list get iostat history events version wait scrub. Разблокировка на вызов: ZFS_UNLOCK=yes zpool …" >&2
+echo "zpool $1: заблокировано предохранителем (tank — ценные данные). Разрешено: status list get iostat history events version wait scrub. Разблокировка на вызов: ZFS_UNLOCK=yes zpool …" >&2
 exit 126

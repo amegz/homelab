@@ -112,7 +112,7 @@ d.add(timeseries("Память Syncthing",
                  [(f"process_resident_memory_bytes{{{J}}}", "RSS процесса"),
                   ('max(kube_pod_container_resource_limits{exported_namespace="syncthing",exported_container="syncthing",resource="memory"})', "лимит пода")],
                  unit="bytes", decimals=1, minv=0,
-                 description="Резидентная память процесса против лимита пода (4 ГиБ). Приближение к лимиту — OOM-рестарт; база большая (260 тыс. файлов), рост при сканировании нормален."),
+                 description="Резидентная память процесса против лимита пода (4 ГиБ). Приближение к лимиту — OOM-рестарт; при большом числе файлов рост во время сканирования нормален."),
       w=8, h=8)
 d.add(timeseries("Дескрипторы и горутины",
                  [(f"process_open_fds{{{J}}}", "открытых файлов"), (f"go_goroutines{{{J}}}", "горутин")],

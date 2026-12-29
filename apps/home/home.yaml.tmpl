@@ -1,5 +1,5 @@
 # Страница-оглавление домашних сервисов: nginx (без root) отдаёт index.html из ConfigMap home-page; наружу — через oauth2-proxy (вход GitLab, группа ${SSO_GITLAB_GROUP}).
-# Правка apps/home/index.html + `LAB=0 bash apps/home/install.sh` -> ConfigMap обновляется, kubelet подтягивает файл в под сам (~1 мин), без перезапуска.
+# Правка apps/home/index.html + `bash apps/home/install.sh` -> ConfigMap обновляется, kubelet подтягивает файл в под сам (~1 мин), без перезапуска.
 # Как у остальных домашних приложений: nas (nodeSelector role=home + toleration home).
 apiVersion: apps/v1
 kind: Deployment
